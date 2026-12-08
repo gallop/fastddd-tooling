@@ -1,4 +1,4 @@
-# FastDDD Framework Pull Request Validation
+# FastDDD Tooling Pull Request Validation
 # Author: gallop
 # Created: 2025-01-10
 
@@ -12,6 +12,19 @@ on:
 env:
   JAVA_VERSION: '21'
   MAVEN_OPTS: '-Xmx1024m'
+  # PR 校验按兼容矩阵里已登记、并且在 Maven Central 上解析得到的组合构建，目前是 current 元组。
+  # 根 pom 的默认组合 (1.0.0-SNAPSHOT, 1.0.2) 是本地开发线，1.0.2 不在 Maven Central 上，CI 上解析不到。
+  # 两个值要一起给：VersionGovernanceContractTest 要求实际生效的 (revision, fastddd-framework.version)
+  # 在兼容矩阵里登记，只覆盖框架版本会被它拦下。登记新的发布组合时，这两个值和 release.yml 的
+  # framework-version 默认值一起改。
+  TOOLING_REVISION: '1.0.7'
+  FRAMEWORK_VERSION: '1.1.3'
+
+# 「Comment PR with results」和 auto-merge 标签两步需要写权限；不声明时默认令牌只读，github-script 返回 403。
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
 
 jobs:
   validate-pr:
@@ -40,47 +53,35 @@ jobs:
     
     - name: Validate Maven project structure
       run: |
-        ./mvnw validate -B
-        ./mvnw dependency:analyze -B
+        ./mvnw validate -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
+        ./mvnw dependency:analyze -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
 
-    # VER-001 步骤 6 —— 版本一致性扫描（声明式；无 CI runner 时本地强制）。
-    # 守护：reactor 内模块 pom 的 <version>/<parent><version> 必须经 ${revision}，
-    # 不得硬编码 1.0.0-SNAPSHOT（UPG-010 + VER-001 不变量）。
-    # <revision> 属性声明属合法唯一来源（VersionGovernanceContractTest 同步守护两处一致）。
-    - name: Verify version consistency (VER-001)
-      run: |
-        python scripts/verify-version-consistency.py
+    # 版本一致性扫描一步已移除：它执行的 scripts/verify-version-consistency.py 不在本仓，这一步在本仓的
+    # PR 上必然失败。根 pom 的版本组合和兼容矩阵由 fastddd-tooling-api 的 VersionGovernanceContractTest
+    # 守护，随下面的测试一起跑。
 
     - name: Compile and run tests
       run: |
-        ./mvnw clean compile -B
-        ./mvnw test -B
+        ./mvnw clean compile -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
+        ./mvnw test -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
 
-    # QA-002：该测试不依赖 MySQL、Redis 或消息中间件；必须在每个 PR 中失败即阻断，
-    # 以守护 Outbox 多 dispatcher 的 claim、lease 回收和失败重试契约。
-    - name: Run deterministic Outbox concurrency gate (QA-002)
-      run: |
-        ./mvnw -B -pl fastddd-framework/fast-ddd-event test \
-          -Dtest=OutboxDispatcherConcurrencyTest
+    # Outbox 并发门禁一步已移除：它跑的是框架仓的 fast-ddd-event 模块，本仓没有这个模块。
     
     - name: Run code style checks
       run: |
-        ./mvnw checkstyle:check -B
+        ./mvnw checkstyle:check -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
       continue-on-error: true
     
     - name: Check for security vulnerabilities
       run: |
-        ./mvnw org.owasp:dependency-check-maven:check -B
+        ./mvnw org.owasp:dependency-check-maven:check -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
       continue-on-error: true
     
     - name: Build application
       run: |
-        ./mvnw package -DskipTests -B
+        ./mvnw package -DskipTests -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
     
-    - name: Validate Docker build
-      run: |
-        docker build -t fastddd-test:pr-${{ github.event.number }} .
-        docker run --rm fastddd-test:pr-${{ github.event.number }} java -version
+    # Docker 构建校验一步已移除：仓库根目录没有 Dockerfile（Dockerfile.ftl 是生成项目用的模板）。
     
     - name: Comment PR with results
       uses: actions/github-script@v7
@@ -102,7 +103,6 @@ jobs:
           ✅ **Build Status**: ${{ job.status }}
           📊 **Tests**: All tests passed
           🔍 **Code Quality**: Checkstyle validation completed
-          🐳 **Docker**: Image build successful
           
           **Commit**: ${{ github.sha }}
           **Branch**: ${{ github.head_ref }}
