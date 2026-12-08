@@ -8,7 +8,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -250,5 +252,102 @@ class SecuritySpiSignatureTemplatesRenderTest {
             assertThat(result).doesNotContain("Long.valueOf");
             assertNoFreemarkerResidue(result);
         }
+    }
+
+    // ==================== init-project 简单布局的安全 SPI 骨架（Tooling 1.0.8） ====================
+
+    /**
+     * {@code init-project -Dinit.enableSecurity=true} 此前只生成 AppIdentityService：框架回退到抛
+     * UnsupportedOperationException 的 DefaultSecurityPermissionService，AuthController.login 取权限
+     * 一步即异常，登录恒返回「认证失败」。补生成第二个 SPI 骨架：String 签名、默认空列表（拒绝）。
+     */
+    @Test
+    void simplePermissionRendersStringSpiSignatureAndDeniesByDefault() throws IOException {
+        // 简单布局：类落在 <基础包>.security（baseVars 的包名本身以 .security 结尾，故此处另给基础包）
+        Map<String, Object> vars = baseVars();
+        vars.put("packageName", "com.spi.app");
+        String result = render("project/security/SimplePermissionService.java.ftl", vars);
+
+        assertThat(result).contains("package com.spi.app.security;");
+        assertThat(result).contains("import com.gallop.fastddd.security.spi.SecurityPermissionService;");
+        assertThat(result).contains("@Component");
+        assertThat(result).contains("public class AppPermissionService implements SecurityPermissionService {");
+        assertThat(result).contains("public List<String> getPermissionsByUserId(String userId)");
+        assertThat(result).contains("public List<String> getRolesByUserId(String userId)");
+        // 拒绝优先：默认空列表，而不是抛异常（抛异常正是登录返回「认证失败」的根因）
+        assertThat(result).contains("return Collections.emptyList();");
+        assertThat(result).doesNotContain("throw new UnsupportedOperationException");
+        assertThat(result).contains("// TODO:");
+        assertNoLongSignatureResidue(result);
+        assertNoFreemarkerResidue(result);
+    }
+
+    @Test
+    void readmeSecuritySkeletonNamesBothSpisAndLoginMethodsInChinese() throws IOException {
+        String readme = renderReadme(TemplateMessages.DEFAULT_LANGUAGE, true);
+
+        assertThat(readme).contains("`AppIdentityService`");
+        assertThat(readme).contains("`AppPermissionService`");
+        assertThat(readme).contains("`loadUserByUsername(String)`");
+        assertThat(readme).contains("`getUserInfo(String)`");
+        assertThat(readme).contains("`getPermissionsByUserId(String)`");
+        assertThat(readme).contains("POST /api/auth/login");
+        assertThat(readme).contains("认证失败");
+        assertThat(readme).contains("`com.spi.app.security`");
+        assertThat(readme).doesNotContain("${msg.");
+    }
+
+    @Test
+    void readmeSecuritySkeletonNamesBothSpisAndLoginMethodsInEnglish() throws IOException {
+        String readme = renderReadme("en", true);
+
+        assertThat(readme).contains("`AppIdentityService`");
+        assertThat(readme).contains("`AppPermissionService`");
+        assertThat(readme).contains("`loadUserByUsername(String)`");
+        assertThat(readme).contains("`getPermissionsByUserId(String)`");
+        assertThat(readme).contains("POST /api/auth/login");
+        assertThat(readme).contains("Authentication failed");
+        assertThat(readme).doesNotContain("${msg.");
+    }
+
+    @Test
+    void readmeOmitsSecuritySkeletonSectionOutsideInitProjectLayout() throws IOException {
+        // 其他布局（Studio RBAC / 自定义）已生成 RbacPermissionServiceImpl / CustomPermissionServiceImpl：
+        // 仅凭 modules 含 security 不得宣称「两个 SPI 待实现」
+        String readme = renderReadme(TemplateMessages.DEFAULT_LANGUAGE, false);
+
+        assertThat(readme).doesNotContain("AppPermissionService");
+        assertThat(readme).doesNotContain("AppIdentityService");
+        assertThat(readme).doesNotContain("认证失败");
+        assertThat(readme).doesNotContain("${msg.");
+    }
+
+    private String renderReadme(String language, boolean securitySpiSkeleton) throws IOException {
+        Configuration configuration = new Configuration(Configuration.VERSION_2_3_32);
+        configuration.setClassForTemplateLoading(TemplateContext.class, "/templates");
+        configuration.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        configuration.setTemplateExceptionHandler(TemplateExceptionHandler.RETHROW_HANDLER);
+        configuration.setLogTemplateExceptions(false);
+        TemplateMessages.apply(configuration, language);
+
+        TemplateContext ctx = TemplateContext.builder()
+                .groupId("com.spi")
+                .artifactId("spi-app")
+                .version("1.0.0")
+                .packageName("com.spi.app")
+                .modelType(TemplateContext.ModelType.ANEMIC)
+                .databaseType(TemplateContext.DatabaseType.H2)
+                .idStrategy("ASSIGN_ID")
+                .modules(new HashSet<>(Set.of("security")))
+                .fastdddVersion("1.0.2")
+                .fastdddToolingVersion("1.0.8")
+                .javaVersion("21")
+                .springBootVersion("3.5.16")
+                .build()
+                .calculatePackages();
+        if (securitySpiSkeleton) {
+            ctx.addCustomProperty("securitySpiSkeleton", Boolean.TRUE);
+        }
+        return new TemplateRenderer(configuration).render("project/README.md.ftl", ctx);
     }
 }

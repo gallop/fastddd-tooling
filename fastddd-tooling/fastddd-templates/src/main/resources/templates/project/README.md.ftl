@@ -46,6 +46,23 @@ ${msg.proj.readme.accessHint}`http://localhost:8080`
 - ${module?cap_first}
 </#list>
 </#if>
+<#-- securitySpiSkeleton：仅 init-project 简单布局（-Dinit.enableSecurity=true）置位——两个 SPI 都是 TODO 骨架；
+     其他布局已生成 RbacPermissionServiceImpl / CustomPermissionServiceImpl，不得误称 SPI 未实现。 -->
+<#if (securitySpiSkeleton!false)>
+## ${msg.proj.readme.security.title}
+
+${msg.proj.readme.security.introPrefix}`${packageName}.security`${msg.proj.readme.security.introSuffix}
+
+| ${msg.proj.readme.security.colSpi} | ${msg.proj.readme.security.colClass} | ${msg.proj.readme.security.colMethods} |
+|------|------|---------|
+| `SecurityIdentityService` | `AppIdentityService` | `loadUserByUsername(String)`, `getUserInfo(String)` |
+| `SecurityPermissionService` | `AppPermissionService` | `getPermissionsByUserId(String)` |
+
+- ${msg.proj.readme.security.identityState}
+- ${msg.proj.readme.security.permissionState}
+- ${msg.proj.readme.security.otherEndpoints}
+
+</#if>
 
 ## ${msg.proj.readme.devGuide}
 
