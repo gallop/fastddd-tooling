@@ -11,6 +11,8 @@ import org.w3c.dom.NodeList;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,6 +35,12 @@ class GeneratedProjectVersionDecouplingTest {
     private static final String FRAMEWORK_VERSION = "9.9.1-framework-axis-SNAPSHOT";
     private static final String TOOLING_VERSION = "9.9.2-tooling-axis-SNAPSHOT";
 
+    /**
+     * 生成 POM 里对 Framework 版本属性的引用（FastDDD 依赖不再各自写死版本字面量，
+     * 统一引用 {@code <properties>} 里的 {@code fastddd.version}，构建生成项目时由 Maven 解析）。
+     */
+    private static final String FASTDDD_VERSION_PROPERTY_REF = "${fastddd.version}";
+
     private TemplateRenderer renderer;
 
     @BeforeEach
@@ -54,11 +62,16 @@ class GeneratedProjectVersionDecouplingTest {
 
         Document doc = parse(pom);
 
-        // Framework 轴：属性 + 全部框架依赖
+        // Framework 轴：属性 = Framework 版本；全部框架依赖引用该属性，解析后的有效版本仍是 Framework 轴
         assertThat(propertyOf(doc, "fastddd.version")).isEqualTo(FRAMEWORK_VERSION);
-        assertThat(dependencyVersionOf(doc, "fast-ddd-model")).isEqualTo(FRAMEWORK_VERSION);
-        assertThat(dependencyVersionOf(doc, "fast-ddd-web")).isEqualTo(FRAMEWORK_VERSION);
-        assertThat(dependencyVersionOf(doc, "fast-ddd-crud")).isEqualTo(FRAMEWORK_VERSION);
+        for (String artifactId : List.of("fast-ddd-model", "fast-ddd-web", "fast-ddd-crud")) {
+            assertThat(dependencyVersionOf(doc, artifactId))
+                    .as("%s 的版本必须引用 fastddd.version 属性", artifactId)
+                    .isEqualTo(FASTDDD_VERSION_PROPERTY_REF);
+            assertThat(resolvedVersionOf(doc, dependencyVersionOf(doc, artifactId)))
+                    .as("%s 解析属性引用后的有效版本", artifactId)
+                    .isEqualTo(FRAMEWORK_VERSION);
+        }
 
         // Tooling 轴：独立属性 + 插件引用该属性（而非 Framework 版本字面量）
         assertThat(propertyOf(doc, "fastddd-tooling.version")).isEqualTo(TOOLING_VERSION);
@@ -106,7 +119,46 @@ class GeneratedProjectVersionDecouplingTest {
         assertThat(toolingFallback)
                 .as("回落值不得取自 Framework 轴（旧实现把插件版本钉在框架版本上）")
                 .isNotEqualTo(FRAMEWORK_VERSION);
-        assertThat(dependencyVersionOf(doc, "fast-ddd-web")).isEqualTo(FRAMEWORK_VERSION);
+        assertThat(dependencyVersionOf(doc, "fast-ddd-web")).isEqualTo(FASTDDD_VERSION_PROPERTY_REF);
+        assertThat(resolvedVersionOf(doc, dependencyVersionOf(doc, "fast-ddd-web"))).isEqualTo(FRAMEWORK_VERSION);
+    }
+
+    /**
+     * Tooling 1.0.8：{@code fastddd.version} 属性此前只声明不使用——每个 FastDDD 依赖都带着
+     * 渲染期写死的版本字面量，升级 Framework 要逐处修改、容易漏改。现在每个 FastDDD 依赖都引用
+     * 该属性；Framework 版本字面量只在 {@code <properties>} 里出现一次。
+     */
+    @Test
+    void everyFastdddDependencyReferencesTheFastdddVersionProperty() throws Exception {
+        TemplateContext ctx = contextWithDistinctVersions();
+        ctx.setModules(java.util.Set.of("security", "cache", "event", "search", "monitor"));
+        ctx.setModelType(TemplateContext.ModelType.RICH);
+
+        String pom = renderer.render("project/pom.xml.ftl", ctx);
+        Document doc = parse(pom);
+
+        List<String> fastdddArtifacts = new ArrayList<>();
+        for (Node dependency : directDependencies(doc)) {
+            if (!"io.github.gallop.fastddd".equals(childText(dependency, "groupId"))) {
+                continue;
+            }
+            String artifactId = childText(dependency, "artifactId");
+            fastdddArtifacts.add(artifactId);
+            assertThat(childText(dependency, "version"))
+                    .as("FastDDD 依赖 %s 的版本", artifactId)
+                    .isEqualTo(FASTDDD_VERSION_PROPERTY_REF);
+        }
+        assertThat(fastdddArtifacts).containsExactlyInAnyOrder(
+                "fast-ddd-model", "fast-ddd-web", "fast-ddd-crud", "fast-ddd-application",
+                "fast-ddd-cache", "fast-ddd-event", "fast-ddd-search", "fast-ddd-monitor",
+                "fast-ddd-security-starter");
+
+        // Framework 版本字面量只出现在 <properties> 的 fastddd.version 里，依赖声明里没有
+        int propertiesEnd = pom.indexOf("</properties>");
+        assertThat(propertiesEnd).isPositive();
+        assertThat(pom.substring(0, propertiesEnd))
+                .contains("<fastddd.version>" + FRAMEWORK_VERSION + "</fastddd.version>");
+        assertThat(pom.substring(propertiesEnd)).doesNotContain(FRAMEWORK_VERSION);
     }
 
     // ==================== 辅助 ====================
@@ -173,6 +225,30 @@ class GeneratedProjectVersionDecouplingTest {
             }
         }
         return null;
+    }
+
+    /** {@code <dependencies>} 下第一层的 {@code <dependency>} 节点（不含 dependencyManagement）。 */
+    private static List<Node> directDependencies(Document doc) {
+        List<Node> result = new ArrayList<>();
+        NodeList blocks = doc.getElementsByTagName("dependencies");
+        for (int i = 0; i < blocks.getLength(); i++) {
+            NodeList children = blocks.item(i).getChildNodes();
+            for (int j = 0; j < children.getLength(); j++) {
+                Node child = children.item(j);
+                if ("dependency".equals(child.getNodeName())) {
+                    result.add(child);
+                }
+            }
+        }
+        return result;
+    }
+
+    /** 把 {@code ${property}} 形式的版本引用解析成 {@code <properties>} 里的值；字面量原样返回。 */
+    private static String resolvedVersionOf(Document doc, String version) {
+        if (version != null && version.startsWith("${") && version.endsWith("}")) {
+            return propertyOf(doc, version.substring(2, version.length() - 1));
+        }
+        return version;
     }
 
     private static String childText(Node entry, String name) {

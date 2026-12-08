@@ -56,21 +56,21 @@
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-model</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 
         <!-- ${msg.proj.pom.depWebNote} -->
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-web</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 
         <!-- ${msg.proj.pom.depCrudNote} -->
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-crud</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 
 <#if (richDependencies!false) || modelType == "RICH">
@@ -78,7 +78,7 @@
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-application</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 
         <!-- ${msg.proj.pom.depMapstructNote} -->
@@ -96,35 +96,35 @@
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-cache</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 <#elseif module == "event">
         <!-- FastDDD Event -->
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-event</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 <#elseif module == "search">
         <!-- FastDDD Search -->
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-search</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 <#elseif module == "monitor">
         <!-- FastDDD Monitor -->
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-monitor</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 <#elseif module == "security">
         <!-- FastDDD Security (JWT + CORS + AuditLog) -->
         <dependency>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fast-ddd-security-starter</artifactId>
-            <version>${fastdddVersion}</version>
+            <version>${r"${fastddd.version}"}</version>
         </dependency>
 </#if>
 </#list>
