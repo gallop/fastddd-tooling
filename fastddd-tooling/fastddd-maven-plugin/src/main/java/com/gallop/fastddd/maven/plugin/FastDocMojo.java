@@ -122,11 +122,11 @@ public class FastDocMojo extends AbstractMojo {
         getLog().info("开始生成FastDoc数据库文档...");
         
         try {
+            // 验证参数——须先于服务初始化：驱动自动检测在组装连接池配置时完成，检测结果才会写入配置
+            validateParameters();
+
             // 初始化服务
             initializeServices();
-            
-            // 验证参数
-            validateParameters();
             
             // 创建输出目录
             createOutputDirectory();
@@ -156,6 +156,9 @@ public class FastDocMojo extends AbstractMojo {
             getLog().info("FastDoc数据库文档生成完成！");
             getLog().info("输出目录: " + outputDir);
             
+        } catch (MojoFailureException e) {
+            // 连不上数据库：消息已自带定位信息，作为构建失败原样上抛
+            throw e;
         } catch (Exception e) {
             getLog().error("生成FastDoc文档时发生错误: " + e.getMessage(), e);
             throw new MojoExecutionException("FastDoc文档生成失败", e);
@@ -165,22 +168,36 @@ public class FastDocMojo extends AbstractMojo {
     /**
      * 初始化服务
      */
-    private void initializeServices() {
+    private void initializeServices() throws MojoFailureException {
         // 创建数据源
-        HikariConfig config = new HikariConfig();
-        config.setJdbcUrl(url);
-        config.setUsername(username);
-        config.setPassword(password);
-        config.setDriverClassName(driverClassName);
-        config.setMaximumPoolSize(1);
-        config.setMinimumIdle(1);
-        
+        HikariConfig config = buildHikariConfig();
+
+        // 连接可达性前置校验：连不上即构建失败（消息含主机/端口/库名与底层原因，不含密码）
+        JdbcConnectionCheck.verifyReachable(config.getDriverClassName(), url, username, password);
+
         DataSource dataSource = new HikariDataSource(config);
         
         // 初始化服务
         this.fastDocService = new FastDocService(dataSource);
         this.templateService = new FastDocTemplateService();
         this.exportService = new FastDocExportService(fastDocService, templateService);
+    }
+
+    /**
+     * 组装连接池配置（包级可见：单测据此断言最终生效的驱动类名）。
+     *
+     * <p>驱动类名在此解析（与 {@code generate-code} 同一约定，见 {@link JdbcDriverResolver}）：
+     * 显式给出且非空白的 {@code driverClassName} 优先，否则按 URL 前缀自动检测，写入配置的值恒非 null。</p>
+     */
+    HikariConfig buildHikariConfig() {
+        HikariConfig config = new HikariConfig();
+        config.setJdbcUrl(url);
+        config.setUsername(username);
+        config.setPassword(password);
+        config.setDriverClassName(JdbcDriverResolver.resolve(url, driverClassName, getLog()::warn));
+        config.setMaximumPoolSize(1);
+        config.setMinimumIdle(1);
+        return config;
     }
 
     /**
@@ -203,11 +220,6 @@ public class FastDocMojo extends AbstractMojo {
             throw new MojoExecutionException("不支持的输出格式: " + format + "，支持的格式: markdown, html, both");
         }
         
-        // 自动检测驱动类名
-        if (driverClassName == null || driverClassName.trim().isEmpty()) {
-            driverClassName = detectDriverClassName(url);
-        }
-        
         // 设置默认标题
         if (title == null || title.trim().isEmpty()) {
             title = project.getName() + " 数据库文档";
@@ -216,26 +228,6 @@ public class FastDocMojo extends AbstractMojo {
         // 设置默认版本
         if (version == null || version.trim().isEmpty()) {
             version = project.getVersion();
-        }
-    }
-
-    /**
-     * 根据URL自动检测驱动类名
-     */
-    private String detectDriverClassName(String url) {
-        if (url.startsWith("jdbc:mysql:")) {
-            return "com.mysql.cj.jdbc.Driver";
-        } else if (url.startsWith("jdbc:postgresql:")) {
-            return "org.postgresql.Driver";
-        } else if (url.startsWith("jdbc:oracle:")) {
-            return "oracle.jdbc.OracleDriver";
-        } else if (url.startsWith("jdbc:sqlserver:")) {
-            return "com.microsoft.sqlserver.jdbc.SQLServerDriver";
-        } else if (url.startsWith("jdbc:h2:")) {
-            return "org.h2.Driver";
-        } else {
-            getLog().warn("无法自动检测数据库驱动，请手动指定 driverClassName 参数");
-            return "com.mysql.cj.jdbc.Driver"; // 默认使用MySQL驱动
         }
     }
 

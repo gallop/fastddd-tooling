@@ -18,11 +18,11 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 
 import java.io.File;
-import java.sql.SQLException;
 import java.util.List;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.ArrayList;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * FastDDD代码生成Maven插件
@@ -188,29 +188,38 @@ public class CodeGenMojo extends AbstractMojo {
     @Parameter(property = "codegen.language", defaultValue = "zh")
     private String language;
 
+    /**
+     * 缺表失败消息中最多列出的实际表名个数（另给总数）。
+     */
+    static final int MAX_LISTED_TABLES = 50;
+
+    private DatabaseConfig databaseConfig;
     private DatabaseMetadataService databaseMetadataService;
     private CodeGeneratorService codeGeneratorService;
 
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         getLog().info("开始执行FastDDD代码生成...");
-        
+
         try {
+            // 验证参数——须先于服务初始化：驱动自动检测在组装数据库配置时完成，检测结果才会写入配置
+            validateParameters();
+
             // 初始化服务
             initializeServices();
-            
-            // 验证参数
-            validateParameters();
-            
+
             // 创建输出目录
             createOutputDirectory();
-            
+
             // 生成代码
             generateCode();
-            
+
             getLog().info("FastDDD代码生成完成！");
             getLog().info("输出目录: " + outputDir);
-            
+
+        } catch (MojoFailureException e) {
+            // 连不上数据库 / 指定的表不存在：消息已自带定位信息，作为构建失败原样上抛
+            throw e;
         } catch (Exception e) {
             getLog().error("代码生成时发生错误: " + e.getMessage(), e);
             throw new MojoExecutionException("代码生成失败", e);
@@ -222,12 +231,8 @@ public class CodeGenMojo extends AbstractMojo {
      */
     private void initializeServices() {
         // 创建数据库配置
-        DatabaseConfig databaseConfig = new DatabaseConfig();
-        databaseConfig.setUrl(url);
-        databaseConfig.setUsername(username);
-        databaseConfig.setPassword(password);
-        databaseConfig.setDriverClassName(driverClassName);
-        databaseConfig.setTablePrefix(tablePrefix);
+        this.databaseConfig = buildDatabaseConfig();
+        DatabaseConfig databaseConfig = this.databaseConfig;
         
         this.databaseMetadataService = new DatabaseMetadataService(databaseConfig);
         // Mojo 非 Spring 托管，手动装配模板处理服务（修复历史 null TemplateProcessorService：
@@ -239,6 +244,23 @@ public class CodeGenMojo extends AbstractMojo {
         } catch (java.io.IOException e) {
             throw new IllegalStateException("初始化 FreeMarker 模板引擎失败", e);
         }
+    }
+
+    /**
+     * 组装数据库配置（包级可见：单测据此断言最终生效的驱动类名）。
+     *
+     * <p>驱动类名在此解析：显式给出且非空白的 {@code driverClassName} 优先，否则按 URL 前缀自动检测，
+     * 写入配置的值恒非 null。历史缺陷（Tooling 1.0.7）：此处直接写入 {@code driverClassName} 字段
+     * （参数缺省即 null，覆盖了配置类自带的默认值），自动检测却发生在之后的参数校验里且从不回写。</p>
+     */
+    DatabaseConfig buildDatabaseConfig() {
+        DatabaseConfig databaseConfig = new DatabaseConfig();
+        databaseConfig.setUrl(url);
+        databaseConfig.setUsername(username);
+        databaseConfig.setPassword(password);
+        databaseConfig.setDriverClassName(JdbcDriverResolver.resolve(url, driverClassName, getLog()::warn));
+        databaseConfig.setTablePrefix(tablePrefix);
+        return databaseConfig;
     }
 
     /**
@@ -268,34 +290,9 @@ public class CodeGenMojo extends AbstractMojo {
             throw new MojoExecutionException("基础包名不能为空");
         }
         
-        // 自动检测驱动类名
-        if (driverClassName == null || driverClassName.trim().isEmpty()) {
-            driverClassName = detectDriverClassName(url);
-        }
-        
         // 设置默认模块名称
         if (moduleName == null || moduleName.trim().isEmpty()) {
             moduleName = project.getArtifactId();
-        }
-    }
-
-    /**
-     * 根据URL自动检测驱动类名
-     */
-    private String detectDriverClassName(String url) {
-        if (url.startsWith("jdbc:mysql:")) {
-            return "com.mysql.cj.jdbc.Driver";
-        } else if (url.startsWith("jdbc:postgresql:")) {
-            return "org.postgresql.Driver";
-        } else if (url.startsWith("jdbc:oracle:")) {
-            return "oracle.jdbc.OracleDriver";
-        } else if (url.startsWith("jdbc:sqlserver:")) {
-            return "com.microsoft.sqlserver.jdbc.SQLServerDriver";
-        } else if (url.startsWith("jdbc:h2:")) {
-            return "org.h2.Driver";
-        } else {
-            getLog().warn("无法自动检测数据库驱动，请手动指定 driverClassName 参数");
-            return "com.mysql.cj.jdbc.Driver"; // 默认使用MySQL驱动
         }
     }
 
@@ -317,28 +314,17 @@ public class CodeGenMojo extends AbstractMojo {
     /**
      * 生成代码
      */
-    private void generateCode() throws SQLException, MojoExecutionException {
+    private void generateCode() throws MojoExecutionException, MojoFailureException {
         getLog().info("连接数据库: " + url);
-        
+
+        // 连接可达性前置校验：连不上即构建失败（见 JdbcConnectionCheck）
+        JdbcConnectionCheck.verifyReachable(databaseConfig.getDriverClassName(), url, username, password);
+
         // 获取表元数据
         List<TableMetadata> tableMetadataList;
         if (tables != null && !tables.trim().isEmpty()) {
-            // 生成指定表
-            List<String> tableNames = Arrays.asList(tables.split(","));
-            tableMetadataList = new ArrayList<>();
-            for (String tableName : tableNames) {
-                tableName = tableName.trim();
-                try {
-                    TableMetadata tableMetadata = databaseMetadataService.getTable(tableName);
-                    if (tableMetadata != null) {
-                        tableMetadataList.add(tableMetadata);
-                    } else {
-                        getLog().warn("表 " + tableName + " 不存在");
-                    }
-                } catch (Exception e) {
-                    getLog().warn("获取表 " + tableName + " 的元数据失败: " + e.getMessage());
-                }
-            }
+            // 生成指定表：任一表不存在即构建失败
+            tableMetadataList = resolveRequestedTables();
         } else {
             // 生成所有表
             tableMetadataList = databaseMetadataService.getAllTables();
@@ -364,6 +350,68 @@ public class CodeGenMojo extends AbstractMojo {
         }
 
         getLog().info("代码生成完成");
+    }
+
+    /**
+     * 读取 codegen.tables 指定的表。任一表不存在即构建失败：消息列出缺失的表名与库内实际表名
+     * （最多 {@link #MAX_LISTED_TABLES} 个，另给总数）。历史缺陷：缺表与连接失败只逐表 WARNING，
+     * 随后以「没有找到任何表」收尾——BUILD SUCCESS 且零产物。
+     */
+    private List<TableMetadata> resolveRequestedTables() throws MojoFailureException {
+        List<TableMetadata> found = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        for (String tableName : tables.split(",")) {
+            tableName = tableName.trim();
+            if (tableName.isEmpty()) {
+                continue;
+            }
+            TableMetadata tableMetadata;
+            try {
+                tableMetadata = databaseMetadataService.getTable(tableName);
+            } catch (Exception e) {
+                // 指定表读取失败不得静默跳过（否则产物缺表却 BUILD SUCCESS）
+                throw new MojoFailureException("获取表 " + tableName + " 的元数据失败: "
+                        + JdbcConnectionCheck.describeCause(e, password), e);
+            }
+            if (tableMetadata != null) {
+                found.add(tableMetadata);
+            } else {
+                missing.add(tableName);
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new MojoFailureException(missingTablesMessage(missing));
+        }
+        return found;
+    }
+
+    /**
+     * 缺表失败消息：缺失的表名 + 库内实际表名（最多 {@link #MAX_LISTED_TABLES} 个，另给总数）。
+     */
+    private String missingTablesMessage(List<String> missing) {
+        StringBuilder message = new StringBuilder("以下表不存在于数据库 (")
+                .append(JdbcUrls.describe(url)).append("): ").append(String.join(", ", missing));
+        try {
+            List<String> existing = databaseMetadataService.getAllTables().stream()
+                    .map(TableMetadata::getTableName)
+                    .filter(Objects::nonNull)
+                    .sorted()
+                    .toList();
+            message.append("；该数据库共 ").append(existing.size()).append(" 张表");
+            if (existing.isEmpty()) {
+                message.append("（空库）");
+            } else {
+                if (existing.size() > MAX_LISTED_TABLES) {
+                    message.append("，仅列出前 ").append(MAX_LISTED_TABLES).append(" 张");
+                }
+                message.append(": ").append(existing.stream()
+                        .limit(MAX_LISTED_TABLES)
+                        .collect(Collectors.joining(", ")));
+            }
+        } catch (RuntimeException e) {
+            message.append("；无法读取库内表清单: ").append(e.getMessage());
+        }
+        return message.toString();
     }
 
     /**

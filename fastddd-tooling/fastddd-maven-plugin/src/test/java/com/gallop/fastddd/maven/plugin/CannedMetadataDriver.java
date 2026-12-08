@@ -1,0 +1,396 @@
+package com.gallop.fastddd.maven.plugin;
+
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.Driver;
+import java.sql.DriverManager;
+import java.sql.DriverPropertyInfo;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.logging.Logger;
+import java.util.regex.Pattern;
+
+/**
+ * 测试专用 JDBC 驱动：不连接任何数据库，经 {@link Proxy} 返回预置的 {@link DatabaseMetaData}。
+ *
+ * <p>让 {@code generate-code} 在单测里走完整的「连接 → 读表 → 生成」路径而无需真实数据库，
+ * 且不引入任何新测试依赖。只实现 {@code DatabaseMetadataService} 用到的方法
+ * （{@code getTables} / {@code getColumns} / {@code getPrimaryKeys} 及 {@link ResultSet} 的按列名取值）。</p>
+ *
+ * @author gallop
+ * @since 1.0.8
+ */
+public final class CannedMetadataDriver implements Driver {
+
+    /** 本驱动接受的 URL 前缀（端口仅为占位，不会发起任何网络连接）。 */
+    public static final String URL_PREFIX = "jdbc:fdt108a:canned:";
+
+    /** 测试里传给 Mojo 的 JDBC URL（不会发起任何网络连接）。 */
+    public static final String URL = URL_PREFIX + "//127.0.0.1:1/canned_db";
+
+    /** 默认预置表：t_user、t_order（各含 id BIGINT 主键）。 */
+    public static final String USER_TABLE = "t_user";
+    public static final String ORDER_TABLE = "t_order";
+
+    private static final CannedMetadataDriver INSTANCE = new CannedMetadataDriver();
+    private static volatile List<CannedTable> served = defaultTables();
+
+    static {
+        try {
+            DriverManager.registerDriver(INSTANCE);
+        } catch (SQLException e) {
+            throw new ExceptionInInitializerError(e);
+        }
+    }
+
+    /** 公共无参构造：{@code HikariConfig#setDriverClassName} 会实例化驱动类。 */
+    public CannedMetadataDriver() {
+    }
+
+    /** 让 {@code Class.forName(CannedMetadataDriver.class.getName())} 触发注册。 */
+    public static void ensureRegistered() {
+        // static initializer does the registration
+    }
+
+    /** 替换预置表（每张表含一列 id BIGINT 主键与一列 name VARCHAR）。 */
+    public static void serveSimpleTables(String... tableNames) {
+        List<CannedTable> tables = new ArrayList<>();
+        for (String name : tableNames) {
+            tables.add(CannedTable.simple(name));
+        }
+        served = List.copyOf(tables);
+    }
+
+    /** 恢复默认预置表。 */
+    public static void reset() {
+        served = defaultTables();
+    }
+
+    private static List<CannedTable> defaultTables() {
+        return List.of(
+                new CannedTable(USER_TABLE, "用户表", List.of(
+                        CannedColumn.of("id", Types.BIGINT, "BIGINT", 20, 0, false, "主键", "NO"),
+                        CannedColumn.of("username", Types.VARCHAR, "VARCHAR", 50, 0, false, "用户名", "NO"),
+                        CannedColumn.of("password", Types.VARCHAR, "VARCHAR", 100, 0, false, "密码", "NO"),
+                        CannedColumn.of("created_at", Types.TIMESTAMP, "DATETIME", 19, 0, true, "创建时间", "NO")
+                ), "id"),
+                new CannedTable(ORDER_TABLE, "订单表", List.of(
+                        CannedColumn.of("id", Types.BIGINT, "BIGINT", 20, 0, false, "主键", "NO"),
+                        CannedColumn.of("order_no", Types.VARCHAR, "VARCHAR", 32, 0, false, "订单号", "NO"),
+                        CannedColumn.of("amount", Types.DECIMAL, "DECIMAL", 10, 2, true, "金额", "NO")
+                ), "id"));
+    }
+
+    // ==================== java.sql.Driver ====================
+
+    @Override
+    public Connection connect(String url, Properties info) {
+        if (!acceptsURL(url)) {
+            return null;
+        }
+        String connectedUrl = url;
+        return newProxy(Connection.class, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getMetaData":
+                    return metadata(connectedUrl);
+                case "getCatalog":
+                    return "canned_db";
+                case "getSchema":
+                    return null;
+                case "isClosed":
+                    return false;
+                case "isValid":
+                    return true;
+                default:
+                    return defaultValue(method);
+            }
+        });
+    }
+
+    @Override
+    public boolean acceptsURL(String url) {
+        return url != null && url.startsWith(URL_PREFIX);
+    }
+
+    @Override
+    public DriverPropertyInfo[] getPropertyInfo(String url, Properties info) {
+        return new DriverPropertyInfo[0];
+    }
+
+    @Override
+    public int getMajorVersion() {
+        return 4;
+    }
+
+    @Override
+    public int getMinorVersion() {
+        return 0;
+    }
+
+    @Override
+    public boolean jdbcCompliant() {
+        return false;
+    }
+
+    @Override
+    public Logger getParentLogger() {
+        return Logger.getLogger("canned");
+    }
+
+    // ==================== 预置元数据 ====================
+
+    private static DatabaseMetaData metadata(String url) {
+        List<CannedTable> snapshot = served;
+        return newProxy(DatabaseMetaData.class, (proxy, method, args) -> {
+            switch (method.getName()) {
+                case "getTables": { // (catalog, schema, tableNamePattern, types[])
+                    List<Map<String, Object>> rows = new ArrayList<>();
+                    for (CannedTable table : snapshot) {
+                        if (matches((String) args[2], table.name())) {
+                            rows.add(row("TABLE_CAT", "canned_db", "TABLE_SCHEM", null, "TABLE_NAME", table.name(),
+                                    "TABLE_TYPE", "TABLE", "REMARKS", table.remark()));
+                        }
+                    }
+                    return resultSet(rows);
+                }
+                case "getColumns": { // (catalog, schema, tableNamePattern, columnNamePattern)
+                    List<Map<String, Object>> rows = new ArrayList<>();
+                    for (CannedTable table : snapshot) {
+                        if (!table.name().equals(args[2])) {
+                            continue;
+                        }
+                        int ordinal = 1;
+                        for (CannedColumn column : table.columns()) {
+                            if (matches((String) args[3], column.name())) {
+                                rows.add(row("TABLE_NAME", table.name(), "COLUMN_NAME", column.name(),
+                                        "DATA_TYPE", column.dataType(), "TYPE_NAME", column.typeName(),
+                                        "COLUMN_SIZE", column.size(), "DECIMAL_DIGITS", column.digits(),
+                                        "NULLABLE", column.nullable() ? DatabaseMetaData.columnNullable
+                                                : DatabaseMetaData.columnNoNulls,
+                                        "REMARKS", column.remark(), "COLUMN_DEF", null,
+                                        "ORDINAL_POSITION", ordinal, "IS_AUTOINCREMENT", column.autoIncrement(),
+                                        "IS_NULLABLE", column.nullable() ? "YES" : "NO",
+                                        "SQL_DATA_TYPE", column.dataType(), "SQL_DATETIME_SUB", 0));
+                            }
+                            ordinal++;
+                        }
+                    }
+                    return resultSet(rows);
+                }
+                case "getPrimaryKeys": { // (catalog, schema, table)
+                    List<Map<String, Object>> rows = new ArrayList<>();
+                    for (CannedTable table : snapshot) {
+                        if (table.name().equals(args[2])) {
+                            rows.add(row("TABLE_NAME", table.name(), "COLUMN_NAME", table.pkColumn(),
+                                    "PK_NAME", "PRIMARY", "KEY_SEQ", 1));
+                        }
+                    }
+                    return resultSet(rows);
+                }
+                case "getDatabaseProductName":
+                    return "CannedDB";
+                case "getDatabaseProductVersion":
+                    return "1.0";
+                case "getDriverName":
+                    return "canned";
+                case "getDriverVersion":
+                    return "1.0";
+                case "getURL":
+                    return url;
+                case "getUserName":
+                    return "sa";
+                default:
+                    return defaultValue(method);
+            }
+        });
+    }
+
+    private static ResultSet resultSet(List<Map<String, Object>> rows) {
+        return newProxy(ResultSet.class, new ResultSetHandler(rows));
+    }
+
+    private static boolean matches(String pattern, String value) {
+        if (pattern == null || pattern.isEmpty() || "%".equals(pattern)) {
+            return true;
+        }
+        if (pattern.indexOf('%') >= 0 || pattern.indexOf('_') >= 0) {
+            String regex = Pattern.quote(pattern).replace("%", "\\E.*\\Q").replace("_", "\\E.\\Q");
+            return value.matches(regex);
+        }
+        return pattern.equals(value);
+    }
+
+    private static Map<String, Object> row(Object... keyValues) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            row.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return row;
+    }
+
+    // ==================== Proxy 基础设施 ====================
+
+    @SuppressWarnings("unchecked")
+    private static <T> T newProxy(Class<T> type, InvocationHandler handler) {
+        return (T) Proxy.newProxyInstance(CannedMetadataDriver.class.getClassLoader(),
+                new Class<?>[] {type}, handler);
+    }
+
+    /** 基本类型返回零值，引用类型返回 null——覆盖未被显式处理的 JDBC 方法。 */
+    private static Object defaultValue(Method method) {
+        Class<?> returnType = method.getReturnType();
+        if (!returnType.isPrimitive()) {
+            return null;
+        }
+        if (returnType == boolean.class) {
+            return false;
+        }
+        if (returnType == char.class) {
+            return '\0';
+        }
+        if (returnType == long.class) {
+            return 0L;
+        }
+        if (returnType == float.class) {
+            return 0f;
+        }
+        if (returnType == double.class) {
+            return 0d;
+        }
+        if (returnType == byte.class) {
+            return (byte) 0;
+        }
+        if (returnType == short.class) {
+            return (short) 0;
+        }
+        return 0;
+    }
+
+    private static Object objectMethod(Object proxy, Method method, Object[] args) {
+        switch (method.getName()) {
+            case "toString":
+                return "canned-" + proxy.getClass().getInterfaces()[0].getSimpleName();
+            case "hashCode":
+                return System.identityHashCode(proxy);
+            case "equals":
+                return proxy == args[0];
+            default:
+                return null;
+        }
+    }
+
+    private static boolean isObjectMethod(Method method) {
+        return method.getDeclaringClass() == Object.class;
+    }
+
+    /** 基于 {@code List<Map>} 的只前向结果集：支持 next / close / 按列名 get{Type}。 */
+    private static final class ResultSetHandler implements InvocationHandler {
+
+        private final List<Map<String, Object>> rows;
+        private int cursor = -1;
+        private boolean closed;
+
+        private ResultSetHandler(List<Map<String, Object>> rows) {
+            this.rows = rows;
+        }
+
+        @Override
+        public Object invoke(Object proxy, Method method, Object[] args) {
+            if (isObjectMethod(method)) {
+                return objectMethod(proxy, method, args);
+            }
+            switch (method.getName()) {
+                case "next":
+                    return ++cursor < rows.size();
+                case "close":
+                    closed = true;
+                    return null;
+                case "isClosed":
+                    return closed;
+                case "wasNull":
+                    return false;
+                case "getMetaData":
+                    return null;
+                default:
+                    break;
+            }
+            if (method.getName().startsWith("get") && args != null && args.length > 0
+                    && cursor >= 0 && cursor < rows.size()) {
+                Object key = args[0];
+                Object value = key instanceof String ? rows.get(cursor).get(key) : null;
+                return convert(value, method.getReturnType());
+            }
+            return defaultValue(method);
+        }
+
+        private static Object convert(Object value, Class<?> targetType) {
+            if (value == null) {
+                return targetType.isPrimitive() ? zero(targetType) : null;
+            }
+            if (targetType == String.class) {
+                return String.valueOf(value);
+            }
+            if (targetType == int.class || targetType == Integer.class) {
+                return ((Number) value).intValue();
+            }
+            if (targetType == long.class || targetType == Long.class) {
+                return ((Number) value).longValue();
+            }
+            if (targetType == boolean.class || targetType == Boolean.class) {
+                return value instanceof Boolean ? value : Boolean.parseBoolean(value.toString());
+            }
+            return value;
+        }
+
+        private static Object zero(Class<?> targetType) {
+            if (targetType == int.class) {
+                return 0;
+            }
+            if (targetType == long.class) {
+                return 0L;
+            }
+            if (targetType == boolean.class) {
+                return false;
+            }
+            if (targetType == double.class) {
+                return 0d;
+            }
+            if (targetType == float.class) {
+                return 0f;
+            }
+            return null;
+        }
+    }
+
+    // ==================== 预置数据模型 ====================
+
+    /** 预置表。 */
+    record CannedTable(String name, String remark, List<CannedColumn> columns, String pkColumn) {
+
+        static CannedTable simple(String name) {
+            return new CannedTable(name, name, Arrays.asList(
+                    CannedColumn.of("id", Types.BIGINT, "BIGINT", 20, 0, false, "主键", "NO"),
+                    CannedColumn.of("name", Types.VARCHAR, "VARCHAR", 64, 0, true, "名称", "NO")), "id");
+        }
+    }
+
+    /** 预置列。 */
+    record CannedColumn(String name, int dataType, String typeName, int size, int digits, boolean nullable,
+                        String remark, String autoIncrement) {
+
+        static CannedColumn of(String name, int dataType, String typeName, int size, int digits, boolean nullable,
+                               String remark, String autoIncrement) {
+            return new CannedColumn(name, dataType, typeName, size, digits, nullable, remark, autoIncrement);
+        }
+    }
+}
