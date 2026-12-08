@@ -205,6 +205,10 @@ public class InitProjectMojo extends AbstractMojo {
             .date(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")))
             .build();
         ctx.calculatePackages();
+        // init-project 简单布局的安全 SPI 只是 TODO 骨架（AppIdentityService + AppPermissionService）：
+        // README 据此提示两个 SPI 都要实现后登录才可用；其他布局（已生成 RBAC/自定义实现）不带该标记
+        ctx.addCustomProperty("securitySpiSkeleton",
+            ctx.getModules() != null && ctx.getModules().contains("security"));
         return ctx;
     }
 
@@ -332,7 +336,13 @@ public class InitProjectMojo extends AbstractMojo {
             "src/main/java/" + pkgPath + "/security/AppIdentityService.java",
             renderer.renderProjectTemplate("security/SimpleIdentityService.java.ftl", ctx));
 
-        getLog().info("Security SPI 骨架生成完成 (TODO 模式，完整 RBAC 请通过 Studio 生成)");
+        // 框架 AuthController 的登录链路同时需要 SecurityPermissionService：没有该 Bean 时框架回退到
+        // 抛 UnsupportedOperationException 的默认实现，登录恒返回「认证失败」——故两个 SPI 骨架同包同生成
+        writeFile(projectDir,
+            "src/main/java/" + pkgPath + "/security/AppPermissionService.java",
+            renderer.renderProjectTemplate("security/SimplePermissionService.java.ftl", ctx));
+
+        getLog().info("Security SPI 骨架生成完成 (AppIdentityService + AppPermissionService，TODO 模式，完整 RBAC 请通过 Studio 生成)");
     }
 
     // ==================== File Utilities ====================
