@@ -22,6 +22,41 @@ FastDDD Application - ${modelType} Model
 mvn clean compile
 ```
 
+<#-- Tooling 1.0.8：Security 模块启用时，application.yml 以环境变量 JWT_SECRET 引用 JWT 签名密钥，
+     框架没有回落值，变量没设置时启动失败——快速开始里先交代怎么设置。变量名须与 application.yml.ftl、
+     multi-channel/sub-app-application.yml.ftl 的 secret 引用一致。 -->
+<#if modules?? && modules?seq_contains("security")>
+### ${msg.proj.readme.jwtSecretTitle}
+
+${msg.proj.readme.jwtSecretIntro}
+
+${msg.proj.readme.jwtSecretRequirement}
+
+```bash
+openssl rand -base64 64
+```
+
+${msg.proj.readme.jwtSecretSetHint}
+
+```bash
+# ${msg.proj.readme.jwtSecretPosixLabel}
+export JWT_SECRET="REPLACE_WITH_THE_GENERATED_VALUE"
+```
+
+```powershell
+# ${msg.proj.readme.jwtSecretPowershellLabel}
+$env:JWT_SECRET = "REPLACE_WITH_THE_GENERATED_VALUE"
+```
+
+${msg.proj.readme.jwtSecretMissingIntro}
+
+```text
+${msg.proj.readme.jwtSecretMissingError}
+```
+
+${msg.proj.readme.jwtSecretMissingHint}
+
+</#if>
 ### ${msg.proj.readme.run}
 
 ```bash
