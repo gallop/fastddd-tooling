@@ -73,6 +73,10 @@ jobs:
       continue-on-error: true
     
     - name: Check for security vulnerabilities
+      # 没有 NVD API Key 时，dependency-check 下载漏洞库会报 Invalid API Key，这一步扫描不出任何结果。
+      # 用环境变量把仓库 secret NVD_API_KEY 传给它（名称要和仓库里登记的 secret 一致）。
+      env:
+        NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
       run: |
         ./mvnw org.owasp:dependency-check-maven:check -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
       continue-on-error: true

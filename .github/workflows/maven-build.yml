@@ -212,6 +212,10 @@ jobs:
         cache: maven
     
     - name: Run OWASP Dependency Check
+      # 没有 NVD API Key 时，dependency-check 下载漏洞库会报 Invalid API Key。这里通过环境变量传仓库 secret；
+      # 本工作流是 workflow_call，调用方要写 secrets: inherit 才拿得到。
+      env:
+        NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
       run: |
         echo "🔒 Running OWASP Dependency Check..."
         ./mvnw ${{ env.MAVEN_CLI_OPTS }} org.owasp:dependency-check-maven:check \
