@@ -23,7 +23,7 @@ Add the plugin to your project's `pom.xml`:
         <plugin>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fastddd-maven-plugin</artifactId>
-            <version>1.0.0</version>
+            <version>1.0.7</version>
         </plugin>
     </plugins>
 </build>
@@ -65,10 +65,10 @@ mvn fastddd:generate-doc \
 
 | Parameter | Description | Default Value |
 |------|------|--------|
-| `codegen.driverClassName` | Database driver class name | Auto-detected |
+| `codegen.driverClassName` | Database driver class name. Optional: when it is not set, the driver is detected from the JDBC URL (see *Supported Databases* below) | Detected from the URL |
 | `codegen.outputDir` | Output directory | `target/generated-sources/fastddd` |
-| `codegen.tables` | Table name list (comma-separated) | All tables |
-| `codegen.tablePrefix` | Table name prefix | None |
+| `codegen.tables` | Real table names to generate (comma-separated). `tablePrefix` is **not** prepended to them | All tables |
+| `codegen.tablePrefix` | Prefix stripped from the table name when the generated class names are derived; it does not extend `tables` | None |
 | `codegen.generateEntity` | Whether to generate entity classes | `true` |
 | `codegen.generateRepository` | Whether to generate Repository interfaces | `true` |
 | `codegen.generateService` | Whether to generate Service interfaces and implementations | `true` |
@@ -86,6 +86,8 @@ mvn fastddd:generate-doc \
 | `codegen.enableCQRS` | Whether to enable CQRS mode (only effective when modelType=RICH) | `false` |
 | `codegen.language` | Language of generated comments and copy (javadoc, validation messages, log messages, Swagger annotation values): `zh` / `en` (code structure is unaffected) | `zh` |
 
+> `tables` takes **real table names**; `tablePrefix` is not prepended to them. If the table is called `sys_user`, `tables=user` does not find it (the build fails because the table does not exist) — write `tables=sys_user`. The prefix is only removed when the generated class names are derived.
+
 ### Documentation Generation Configuration
 
 #### Required Parameters
@@ -100,7 +102,7 @@ mvn fastddd:generate-doc \
 
 | Parameter | Description | Default Value |
 |------|------|--------|
-| `fastdoc.driverClassName` | Database driver class name | Auto-detected |
+| `fastdoc.driverClassName` | Database driver class name. Optional: when it is not set, the driver is detected from the JDBC URL | Detected from the URL |
 | `fastdoc.outputDir` | Output directory | `target/fastdoc` |
 | `fastdoc.format` | Output format | `both` |
 | `fastdoc.includeSystemTables` | Whether to include system tables | `false` |
@@ -119,7 +121,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.7</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -147,7 +149,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.7</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -201,6 +203,29 @@ mvn fastddd:generate-doc \
 - Oracle 11g+
 - SQL Server 2012+
 - H2 Database
+
+### JDBC Drivers
+
+The plugin bundles the JDBC drivers for MySQL, PostgreSQL, Oracle and SQL Server, so no extra dependency is needed for them. `driverClassName` is optional: when it is not set, the driver is detected from the JDBC URL (`jdbc:mysql:`, `jdbc:postgresql:`, `jdbc:oracle:`, `jdbc:sqlserver:`, `jdbc:h2:`).
+
+For any other database — H2, for example, whose driver is not bundled — add the driver under `<dependencies>` of the plugin in the project's `pom.xml` (the example uses the H2 version managed by Spring Boot 3.5):
+
+```xml
+<plugin>
+    <groupId>io.github.gallop.fastddd</groupId>
+    <artifactId>fastddd-maven-plugin</artifactId>
+    <version>1.0.7</version>
+    <dependencies>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.3.232</version>
+        </dependency>
+    </dependencies>
+</plugin>
+```
+
+If the database cannot be reached, or a name in `tables` does not exist in the database, `generate-code` fails the build instead of only printing a warning.
 
 ## Model Types
 
@@ -322,7 +347,7 @@ mvn fastddd:generate-code \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.7</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>

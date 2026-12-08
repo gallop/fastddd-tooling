@@ -23,7 +23,7 @@ FastDDD框架的Maven插件，提供代码生成、数据库文档生成等功�
         <plugin>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fastddd-maven-plugin</artifactId>
-            <version>1.0.0</version>
+            <version>1.0.7</version>
         </plugin>
     </plugins>
 </build>
@@ -65,10 +65,10 @@ mvn fastddd:generate-doc \
 
 | 参数 | 说明 | 默认值 |
 |------|------|--------|
-| `codegen.driverClassName` | 数据库驱动类名 | 自动检测 |
+| `codegen.driverClassName` | 数据库驱动类名。可选：不设置时按 JDBC URL 自动检测（见下文“支持的数据库”） | 按 URL 检测 |
 | `codegen.outputDir` | 输出目录 | `target/generated-sources/fastddd` |
-| `codegen.tables` | 表名列表（逗号分隔） | 所有表 |
-| `codegen.tablePrefix` | 表名前缀 | 无 |
+| `codegen.tables` | 要生成的表的真实表名（逗号分隔）。`tablePrefix` **不会**被拼到这些表名前面 | 所有表 |
+| `codegen.tablePrefix` | 从表名推导生成的类名时去掉的前缀；不会补到 `tables` 的取值上 | 无 |
 | `codegen.generateEntity` | 是否生成实体类 | `true` |
 | `codegen.generateRepository` | 是否生成Repository接口 | `true` |
 | `codegen.generateService` | 是否生成Service接口和实现 | `true` |
@@ -86,6 +86,8 @@ mvn fastddd:generate-doc \
 | `codegen.enableCQRS` | 是否启用CQRS模式（仅当modelType=RICH时有效） | `false` |
 | `codegen.language` | 生成注释/文案语言（javadoc、校验消息、日志消息、Swagger 注解值）：`zh` / `en`（不影响代码结构） | `zh` |
 
+> `tables` 写的是**真实表名**，`tablePrefix` 不会被拼在前面。例如表名是 `sys_user` 时，`tables=user` 找不到这张表（表不存在，构建失败）——要写 `tables=sys_user`。前缀只在推导生成的类名时去掉。
+
 ### 文档生成配置
 
 #### 必需参数
@@ -100,7 +102,7 @@ mvn fastddd:generate-doc \
 
 | 参数 | 说明 | 默认值 |
 |------|------|--------|
-| `fastdoc.driverClassName` | 数据库驱动类名 | 自动检测 |
+| `fastdoc.driverClassName` | 数据库驱动类名。可选：不设置时按 JDBC URL 自动检测 | 按 URL 检测 |
 | `fastdoc.outputDir` | 输出目录 | `target/fastdoc` |
 | `fastdoc.format` | 输出格式 | `both` |
 | `fastdoc.includeSystemTables` | 是否包含系统表 | `false` |
@@ -119,7 +121,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.7</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -147,7 +149,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.7</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -201,6 +203,29 @@ mvn fastddd:generate-doc \
 - Oracle 11g+
 - SQL Server 2012+
 - H2 Database
+
+### JDBC 驱动
+
+插件自带 MySQL、PostgreSQL、Oracle、SQL Server 的 JDBC 驱动，使用这几个数据库不需要额外加依赖。`driverClassName` 是可选参数：不设置时按 JDBC URL 自动检测驱动（`jdbc:mysql:`、`jdbc:postgresql:`、`jdbc:oracle:`、`jdbc:sqlserver:`、`jdbc:h2:`）。
+
+其他数据库（例如未自带驱动的 H2）需要在项目 `pom.xml` 的插件 `<dependencies>` 里加上驱动（示例用的是 Spring Boot 3.5 管理的 H2 版本）：
+
+```xml
+<plugin>
+    <groupId>io.github.gallop.fastddd</groupId>
+    <artifactId>fastddd-maven-plugin</artifactId>
+    <version>1.0.7</version>
+    <dependencies>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.3.232</version>
+        </dependency>
+    </dependencies>
+</plugin>
+```
+
+数据库连不上，或者 `tables` 里的表名在数据库中不存在时，`generate-code` 会让构建失败，而不是只打印警告。
 
 ## 模型类型说明
 
@@ -322,7 +347,7 @@ mvn fastddd:generate-code \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.7</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>

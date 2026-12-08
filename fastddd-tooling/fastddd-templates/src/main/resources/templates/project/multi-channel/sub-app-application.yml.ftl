@@ -83,9 +83,24 @@ fastddd:
       header-name: Authorization
       expiration: ${r"${JWT_EXPIRATION:8h}"}
     http:
+      # permit-all-paths REPLACES the framework's default whitelist (it does not add to it), so every default
+      # path must be listed here. Never use /api/auth/**: /api/auth/userinfo and /api/auth/logout need a token.
+      # Source: SecurityHttpProperties (Framework 1.1.4), same entries and order as the default values.
       permit-all-paths:
-        - /api/auth/**
+        - /public/**
+        - /auth/**
+        - /api/auth/login
+        - /api/auth/code/send
+        - /api/auth/refresh
         - /actuator/health
+        - /actuator/health/**
+        - /actuator/info
+        - /swagger-ui/**
+        - /v3/api-docs/**
+        - /swagger-resources/**
+        - /doc.html
+        - /webjars/**
+        - /error
     cors:
       enabled: true
       allowed-origins:
