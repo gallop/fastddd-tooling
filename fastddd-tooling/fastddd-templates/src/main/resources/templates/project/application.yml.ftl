@@ -74,6 +74,12 @@ springdoc:
     enabled: true
     path: /swagger-ui.html
 
+<#-- Tooling 1.0.8：fastddd 键只在确实有子项时输出——未选可选模块时不再留下空的 fastddd: 键。
+     会产出配置的模块是 security / cache / monitor / search（event 在本模板里没有配置块）；
+     以后新增配置块时同步更新这一判断。本段后面的空行放在条件块内：不输出本段时，前后两段之间
+     只留原来那一个空行。 -->
+<#assign fastdddHasChildren = modules?? && (modules?seq_contains("security") || modules?seq_contains("cache") || modules?seq_contains("monitor") || modules?seq_contains("search"))>
+<#if fastdddHasChildren>
 # ${msg.proj.appYml.fastdddNote}
 fastddd:
 <#if modules??>
@@ -127,6 +133,7 @@ fastddd:
 </#if>
 </#if>
 
+</#if>
 # ${msg.proj.appYml.loggingNote}
 logging:
   level:

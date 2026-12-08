@@ -1,0 +1,54 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: test-app
+  profiles:
+    active: dev
+
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/test-app?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: your_password
+
+# MyBatis Plus 配置
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  mapper-locations: classpath*:mapper/**/*.xml
+  global-config:
+    db-config:
+      # 主键类型（可选：auto 数据库自增 / assign_id 雪花算法 / input 手动输入 / none 不指定）
+      # 默认值随所选 idStrategy 渲染；运行期可用 mybatis-plus.id-type 属性覆盖
+      id-type: ${mybatis-plus.id-type:assign_id}
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# OpenAPI 文档配置
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+# FastDDD 配置
+fastddd:
+  cache:
+    local:
+      enabled: true
+      max-size: 1000
+      expire-after-write: 30m
+    redis:
+      enabled: false
+
+# 日志配置
+logging:
+  level:
+    com.gallop.fastddd: DEBUG
+    com.test.app: DEBUG
