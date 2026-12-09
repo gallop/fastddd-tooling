@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.4.xsd">
+  <!--
+    漏洞扫描（OWASP Dependency-Check，PR 校验的「Dependency Vulnerability Scan」）的压制清单：CVSS >= 7 的条目里，
+    当前修不了的、或者修复方案还没验证完的，逐条写在这里，带理由和到期日。没有写进来的 CVSS >= 7 条目会让
+    这项检查失败。到期日（until）一过，这一条自动恢复报出，必须重新处理：要么升级依赖后删掉这一条，
+    要么写明新的理由。每条写的是「哪个家族的哪个版本 + 哪个 CVE」，依赖一升级，版本对不上，这一条自然失效。
+    按家族而不是按单个 jar 写：实测把一个 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上
+    （spring-core 上压掉，spring-tx 上冒出来）。CVSS < 7 的条目不压制，照常出现在报告里。
+    和框架仓的 dependency-check-suppressions.xml 是同一套规则，到期日保持一致。
+  -->
+  <!-- spring（到期 2027-06-30） -->
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47884。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47884</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47885。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47885</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47886。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47886</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47888。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47888</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47889。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47889</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47890。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47890</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47891。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47891</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47892。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47892</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-47893。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-47893</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-59282。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-59282</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-59283。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-59283</cve>
+  </suppress>
+  <!-- Spring Framework 6.2.19 -->
+  <suppress until="2027-06-30">
+    <notes><![CDATA[CVE-2026-59313。Spring Boot 3.5.16 是 3.5 线的最后一个版本，fastddd-bom 1.1.4 受管的 Spring Framework 6.2.19 之后没有可升的版本；修复版本（6.2.20）不在 Maven Central 上，要迁移到 Spring Boot 4 才能拿到。规则覆盖整个家族的这一个版本：实测把 CVE 从一个 jar 上压制之后，它会出现在同族的另一个 jar 上。到期后自动恢复报出，到期前重新评估 Boot 4 迁移。和框架仓的压制清单（dependency-check-suppressions.xml）是同一组条目。]]></notes>
+    <gav regex="true">^org\.springframework:[A-Za-z0-9_.\-]+:6\.2\.19$</gav>
+    <cve>CVE-2026-59313</cve>
+  </suppress>
+  <!-- mysql（到期 2027-01-31） -->
+  <!-- mysql-connector-j 9.7.0 -->
+  <suppress until="2027-01-31">
+    <notes><![CDATA[CVE-2026-60586。fastddd-code-generator 和 fastddd-maven-plugin 自带的 MySQL 驱动（build 期插件依赖，不是运行期服务依赖）。9.7.0 之后的修复版本不在 Maven Central 上（再往后是 26.x）。升到 26.x 需要对着真实的 MySQL 跑测试（依赖 MySQL 的测试在 CI 和本机都按环境跳过），验证之前先压制。到期前要么完成升级并删掉这一条，要么重新评估；到期后自动恢复报出。]]></notes>
+    <gav regex="true">^com\.mysql:mysql-connector-j:9\.7\.0$</gav>
+    <cve>CVE-2026-60586</cve>
+  </suppress>
+  <!-- mysql-connector-j 9.7.0 -->
+  <suppress until="2027-01-31">
+    <notes><![CDATA[CVE-2026-60623。fastddd-code-generator 和 fastddd-maven-plugin 自带的 MySQL 驱动（build 期插件依赖，不是运行期服务依赖）。9.7.0 之后的修复版本不在 Maven Central 上（再往后是 26.x）。升到 26.x 需要对着真实的 MySQL 跑测试（依赖 MySQL 的测试在 CI 和本机都按环境跳过），验证之前先压制。到期前要么完成升级并删掉这一条，要么重新评估；到期后自动恢复报出。]]></notes>
+    <gav regex="true">^com\.mysql:mysql-connector-j:9\.7\.0$</gav>
+    <cve>CVE-2026-60623</cve>
+  </suppress>
+</suppressions>

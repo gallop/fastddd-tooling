@@ -73,29 +73,6 @@ jobs:
         ./mvnw checkstyle:check -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
       continue-on-error: true
     
-    - name: Check for security vulnerabilities
-      # 没有 NVD API Key 时，dependency-check 下载漏洞库会报 Invalid API Key，这一步扫描不出任何结果。
-      # 插件不会自己去读环境变量：用 nvdApiKeyEnvironmentVariable 指定从哪个环境变量取 key，名称要和
-      # 仓库里登记的 secret 一致。同时生成 JSON，便于用脚本汇总结果。
-      env:
-        NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-      run: |
-        ./mvnw org.owasp:dependency-check-maven:check -B -DnvdApiKeyEnvironmentVariable=NVD_API_KEY -Dformats=HTML,JSON -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
-      continue-on-error: true
-
-    # 扫描报告只落在 runner 上各个模块的 target 目录里。不上传的话，PR 上除了日志里的一句结论，
-    # 看不到具体是哪些依赖、哪些漏洞。
-    - name: Upload dependency check report
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: dependency-check-report
-        path: |
-          **/target/dependency-check-report.html
-          **/target/dependency-check-report.json
-        if-no-files-found: ignore
-        retention-days: 14
-
     - name: Build application
       run: |
         ./mvnw package -DskipTests -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
@@ -143,6 +120,88 @@ jobs:
               body: body
             });
           }
+
+  # 漏洞扫描单独成一个 job，检查名和框架仓的一致（Dependency Vulnerability Scan）。不放在 validate-pr 里：
+  # 下载 NVD 漏洞库要几分钟，放在同一个 job 里会把构建和测试结果的反馈一起拖慢。
+  dependency-scan:
+    name: Dependency Vulnerability Scan
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout PR code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set up JDK ${{ env.JAVA_VERSION }}
+      uses: actions/setup-java@v4
+      with:
+        java-version: ${{ env.JAVA_VERSION }}
+        distribution: 'temurin'
+
+    # 只恢复、不保存：下面的 install 会把本 PR 的制品写进 ~/.m2，不能跟着缓存带走。
+    - name: Restore Maven dependencies
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2
+        key: ${{ runner.os }}-m2-${{ hashFiles('**/pom.xml') }}
+        restore-keys: ${{ runner.os }}-m2
+
+    # 没有 NVD API Key 时，dependency-check 下载漏洞库会报 Invalid API Key，扫不出任何结果。插件不会自己去读
+    # 环境变量：用 nvdApiKeyEnvironmentVariable 指定从哪个环境变量取 key，名称要和仓库里登记的 secret 一致。
+    #
+    # 分两次调用，而且必须先 install。各模块互相依赖，之前单独跑 check 时同仓模块解析不到工作区里的代码：
+    # 版本号已经发布时拿到的是 Maven Central 上的旧 jar，没发布时直接在第一个依赖同仓模块的模块上失败。
+    # install 之后再 aggregate，它扫全部模块，在根目录 target/ 下出一份报告。用 check 的话 reactor 会在
+    # 第一个不过闸门的模块上停下。
+    #
+    # 这一步是闸门，没有 continue-on-error：有 CVSS >= 7 的依赖时，报告写完之后失败（下面的上传照常执行）。
+    # 暂时修不了的条目必须写进 dependency-check-suppressions.xml，带理由和到期日，没有别的豁免。
+    # 下面关掉的分析器和框架仓 security.yml 的保持一致：其他生态的分析器，以及 retire.js、node 这两个 JavaScript
+    # 分析器。所以 swagger-ui 内置的 DOMPurify（CVE-2026-65898，之前扫描里按两个 JS 文件各报一条）不在
+    # 这项检查的评估范围内，和框架仓一样，要靠升级 swagger-ui 单独跟进。
+    - name: OWASP Dependency Check
+      env:
+        NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+      run: |
+        ./mvnw install -DskipTests -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
+        ./mvnw org.owasp:dependency-check-maven:aggregate \
+          -Drevision=$TOOLING_REVISION \
+          -Dfastddd-framework.version=$FRAMEWORK_VERSION \
+          -DnvdApiKeyEnvironmentVariable=NVD_API_KEY \
+          -Dformats=HTML,XML,JSON \
+          -DfailBuildOnCVSS=7 \
+          -DsuppressionFiles=dependency-check-suppressions.xml \
+          -DretireJsAnalyzerEnabled=false \
+          -DnodeAnalyzerEnabled=false \
+          -DnuspecAnalyzerEnabled=false \
+          -DnugetconfAnalyzerEnabled=false \
+          -DcocoapodsAnalyzerEnabled=false \
+          -DswiftAnalyzerEnabled=false \
+          -DbundleAuditAnalyzerEnabled=false \
+          -DpyDistributionAnalyzerEnabled=false \
+          -DpyPackageAnalyzerEnabled=false \
+          -DrubygemsAnalyzerEnabled=false \
+          -DopenSSLAnalyzerEnabled=false \
+          -DcmakeAnalyzerEnabled=false \
+          -DautoconfAnalyzerEnabled=false \
+          -DcomposerAnalyzerEnabled=false \
+          -DcpanAnalyzerEnabled=false \
+          -DdartAnalyzerEnabled=false \
+          -DgolangDepEnabled=false \
+          -DgolangModEnabled=false
+
+    - name: Upload OWASP Dependency Check results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: dependency-check-report
+        path: |
+          target/dependency-check-report.html
+          target/dependency-check-report.xml
+          target/dependency-check-report.json
+        if-no-files-found: ignore
+        retention-days: 14
 
   auto-merge-check:
     name: Auto-merge Eligibility Check
