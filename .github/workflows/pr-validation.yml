@@ -157,6 +157,9 @@ jobs:
     #
     # 这一步是闸门，没有 continue-on-error：有 CVSS >= 7 的依赖时，报告写完之后失败（下面的上传照常执行）。
     # 暂时修不了的条目必须写进 dependency-check-suppressions.xml，带理由和到期日，没有别的豁免。
+    # 下面关掉的分析器和框架仓 security.yml 的保持一致：其他生态的分析器，以及 retire.js、node 这两个 JavaScript
+    # 分析器。所以 swagger-ui 内置的 DOMPurify（CVE-2026-65898，之前扫描里按两个 JS 文件各报一条）不在
+    # 这项检查的评估范围内，和框架仓一样，要靠升级 swagger-ui 单独跟进。
     - name: OWASP Dependency Check
       env:
         NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
@@ -168,6 +171,7 @@ jobs:
           -DnvdApiKeyEnvironmentVariable=NVD_API_KEY \
           -Dformats=HTML,XML,JSON \
           -DfailBuildOnCVSS=7 \
+          -DsuppressionFiles=dependency-check-suppressions.xml \
           -DretireJsAnalyzerEnabled=false \
           -DnodeAnalyzerEnabled=false \
           -DnuspecAnalyzerEnabled=false \
