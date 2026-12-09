@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * 版本治理契约校验（VER-001 步骤 6/7）——断言编译/构建本身捕获不到的版本一致性不变量。
@@ -135,6 +136,27 @@ class VersionGovernanceContractTest {
         assertThat(manifest.springAi()).isEqualTo("1.1.8");
         assertThat(manifest.springdoc()).isEqualTo("2.8.17");
         assertThat(manifest.knife4j()).isEqualTo("4.5.0");
+    }
+
+    /**
+     * 1.0.8 配套 Framework 1.1.4：元组已登记，且中央仓库发布之前它是 candidate——矩阵里不能出现
+     * 一个尚未发布的 current，current 认证元组仍是 (1.0.7, 1.1.3)。发布之后本断言随升格一起改。
+     */
+    @Test
+    void matrixRegistersTooling108WithFramework114AsCandidateUntilPublished() {
+        CompatibilityMatrix matrix = CompatibilityMatrix.load();
+        CompatibilityMatrix.CompatibleTuple candidate = matrix.getCompatibleTuples().stream()
+                .filter(t -> "1.0.8".equals(t.tooling()) && "1.1.4".equals(t.framework()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("兼容矩阵须登记元组 (tooling 1.0.8, framework 1.1.4)"));
+        assertThat(candidate.status()).isEqualTo("candidate");
+
+        assertThat(matrix.getCompatibleTuples())
+                .filteredOn(t -> "current".equals(t.status()))
+                .extracting(CompatibilityMatrix.CompatibleTuple::tooling,
+                        CompatibilityMatrix.CompatibleTuple::framework)
+                .as("current 认证元组须有且只有一个，且在 1.0.8 发布前仍是 (1.0.7, 1.1.3)")
+                .containsExactly(tuple("1.0.7", "1.1.3"));
     }
 
     // ==================== POM 解析辅助 ====================

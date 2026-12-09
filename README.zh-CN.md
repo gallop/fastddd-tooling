@@ -1,12 +1,12 @@
 # FastDDD Tooling Community
 
-![Version](https://img.shields.io/badge/version-1.0.7-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-1.0.8-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
 [English](README.md) | **简体中文**
 
 FastDDD Tooling Community 是 FastDDD 的开发期工具链，提供稳定 Tooling API、代码与文档生成引擎、模板，以及项目初始化与代码生成 Maven 插件。它依赖 FastDDD Framework Community，但不依赖 FastDDD Studio Pro。
 
-> **当前状态：1.0.7 GA**（2026-11-15，tag `v1.0.7`——首个 Maven Central 公开发布）。Tooling 自身版本与 Framework 版本独立演进，兼容组合以仓内兼容矩阵为准。本版认证 Framework 配对为 **1.1.3**（已发布 Maven Central）。
+> **当前状态：1.0.8 候选版**——配套 Framework **1.1.4**（已发布 Maven Central）。1.0.8 本身还没上 Maven Central，发布之前请继续用 1.0.7。Tooling 自身版本与 Framework 版本独立演进，兼容组合以仓内兼容矩阵为准。
 
 ## 功能特性
 
@@ -37,7 +37,7 @@ FastDDD Tooling Community 是 FastDDD 的开发期工具链，提供稳定 Tooli
 前置条件：**JDK 21**。Tooling 与 FastDDD Framework 均已发布 Maven Central（坐标 `io.github.gallop.fastddd`）——一条命令生成脚手架：
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
   -Dinit.groupId=com.example \
   -Dinit.artifactId=shop \
   -Dinit.package=com.example.shop \
@@ -46,7 +46,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:init-project \
   -Dinit.contexts=order,product
 ```
 
-生成项目自动 pin Framework **1.1.3**，直接从 Maven Central 解析——无需任何源码构建。
+生成项目自动 pin Framework **1.1.4**，直接从 Maven Central 解析——无需任何源码构建。
 
 ### 源码构建（贡献者）
 
@@ -59,7 +59,7 @@ cd .. && git clone https://github.com/gallop/fastddd-tooling.git
 cd fastddd-tooling && ./mvnw -B clean install -DskipTests
 ```
 
-> 提示：想基于 Central 已发布的 Framework 线构建，可跳过第 1 步，并在第 2 步追加 `-Dfastddd-framework.version=1.1.3`。
+> 提示：想基于 Central 已发布的 Framework 线构建，可跳过第 1 步，并在第 2 步追加 `-Drevision=1.0.8 -Dfastddd-framework.version=1.1.4`——版本治理契约测试只认已登记的 Tooling/Framework 组合，两个值要一起给。
 
 ### 生成效果
 
@@ -98,7 +98,7 @@ shop/
 ### 从数据库生成 CRUD 代码
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:generate-code \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-code \
   -Dcodegen.url=jdbc:mysql://localhost:3306/your_db \
   -Dcodegen.username=root \
   -Dcodegen.password=your_password \
@@ -109,7 +109,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:generate-code \
 ### 生成数据库文档
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:generate-doc \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-doc \
   -Dfastdoc.url=jdbc:mysql://localhost:3306/your_db \
   -Dfastdoc.username=root \
   -Dfastdoc.password=your_password \

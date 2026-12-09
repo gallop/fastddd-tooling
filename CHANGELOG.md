@@ -10,6 +10,53 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ---
 
+## [1.0.8] - unreleased
+
+Release candidate, pairing Framework 1.1.4 (on Maven Central). This entry moves to the release
+date once 1.0.8 is published to Maven Central, together with the release chain and the
+certification evidence.
+
+### Fixed
+- `generate-code` and `generate-doc` did not work without `-D…driverClassName`: the result of the
+  driver auto-detection was never written back into the configuration, so with `tables` the build
+  reported BUILD SUCCESS without generating a single file, and without `tables` it failed with
+  `代码生成时发生错误: null`. The driver is now resolved from the JDBC URL before the
+  configuration is built (gallop/fastddd-framework#8).
+- A database that could not be reached, or a requested table that did not exist, only logged a
+  WARNING and the build still succeeded. Both now fail the build with the reason; a missing table
+  lists the real table names in the database.
+- With the security module enabled (`-Dinit.enableSecurity=true`), `init-project` generated only
+  `AppIdentityService` and no `AppPermissionService`, so login always answered "authentication
+  failed". Both SPI skeletons are generated now, and the generated README says that both must be
+  implemented.
+- The generated project README had no `JWT_SECRET` step, so the project failed to start.
+- The permit-all list of the multi-channel template used `/api/auth/**` and had no document
+  paths, so `doc.html` returned 401. It now follows the framework defaults: the exact
+  authentication paths plus the document paths.
+- With no optional module selected, `application.yml` contained an empty `fastddd:` key. It is no
+  longer written when there is nothing under it.
+- In the generated `pom.xml` the `fastddd.version` property was declared but never referenced,
+  and dependencies carried literal versions. They now reference `${fastddd.version}`, so a
+  Framework upgrade is a one-line change.
+
+### Changed
+- Newly generated projects use Framework 1.1.4 by default: the compatibility matrix registers the
+  tuple (1.0.8, 1.1.4) — as a candidate first, promoted to current after the publication.
+- README versions aligned with the release: plugin versions, `archetypeVersion`, and the
+  source-build tip (both version properties, because the version-governance contract test only
+  accepts registered pairs). The plugin README now carries the current version and explains that
+  `tables` takes real table names and which database drivers ship with the plugin.
+- CI: PR validation builds with the registered release pair, and the OWASP dependency-check step
+  really scans now that the runner has an NVD API key (it had been failing on runners without
+  one, behind `continue-on-error`).
+
+### Security
+- The root POM explicitly manages the fixed versions of four third-party libraries with known
+  vulnerabilities: FreeMarker 2.3.35, plexus-utils 3.6.1, PostgreSQL 42.7.12, and Guava
+  32.0.1-jre. A contract test pins them.
+- Generated projects declare `commons-lang3.version` (3.18.0): with `spring-boot-starter-parent`
+  as the parent, a BOM import cannot override the entries Boot manages directly.
+
 ## [1.0.7] - 2026-11-15
 
 Published to Maven Central on 2026-11-15 — the first public release of this repository

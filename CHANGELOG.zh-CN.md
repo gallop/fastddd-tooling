@@ -10,6 +10,42 @@
 
 ---
 
+## [1.0.8] - 未发布
+
+候选版本，配套 Framework 1.1.4（已在 Maven Central）。1.0.8 发布到 Maven Central 之后，本条改成发布日期，
+并补上发布链和配套实证。
+
+### Fixed
+- `generate-code`、`generate-doc` 不带 `-D…driverClassName` 时用不了：驱动自动识别的结果没有写回配置，
+  带 `tables` 时显示 BUILD SUCCESS 却一个文件都不生成，不带时报 `代码生成时发生错误: null`。现在先按
+  JDBC URL 识别驱动，再建配置（gallop/fastddd-framework#8）。
+- 连不上数据库、指定的表不存在时只打 WARNING，构建照样成功。现在两种情况都让构建失败并说明原因；
+  表不存在时列出库里真实的表名。
+- `init-project` 开启安全模块（`-Dinit.enableSecurity=true`）时只生成 `AppIdentityService`，没有
+  `AppPermissionService`，登录一直返回「认证失败」。现在两个 SPI 的骨架都生成，生成的 README 写明
+  两个都要实现。
+- 生成的项目 README 没有 `JWT_SECRET` 步骤，启动直接失败。
+- 多渠道模板的放行清单用了 `/api/auth/**`，也没有文档路径，`doc.html` 返回 401。现在对齐框架默认值：
+  精确的认证路径，加上文档路径。
+- 没有选任何可选模块时，`application.yml` 里输出一个空的 `fastddd:` 键。现在没有子项就不输出。
+- 生成的 `pom.xml` 里 `fastddd.version` 属性声明了但没有被引用，依赖写的是字面版本。现在统一引用
+  `${fastddd.version}`，升级 Framework 只改一处。
+
+### Changed
+- 新生成的项目默认使用 Framework 1.1.4：兼容矩阵登记元组 (1.0.8, 1.1.4)，先按 candidate，发布后
+  升格 current。
+- README 里的版本与发布对齐：插件版本、`archetypeVersion`、源码构建提示（版本治理契约测试只认已登记
+  的组合，所以两个版本属性都要给）。插件 README 改成当前版本，并说明 `tables` 要填真实表名、插件
+  自带哪些数据库驱动。
+- CI：PR 校验按已登记的发布组合构建；OWASP dependency-check 在 runner 有了 NVD API Key 之后真正
+  生效（之前在 runner 上因为没有 key 而失败，步骤带 `continue-on-error`）。
+
+### Security
+- 根 POM 显式管理四个带已知漏洞的第三方依赖的修复版本：FreeMarker 2.3.35、plexus-utils 3.6.1、
+  PostgreSQL 42.7.12、Guava 32.0.1-jre。契约测试守住这几个版本。
+- 生成的工程声明 `commons-lang3.version`（3.18.0）：以 `spring-boot-starter-parent` 为 parent 时，
+  BOM import 覆盖不了 Boot 直接受管的条目。
+
 ## [1.0.7] - 2026-11-15
 
 2026-11-15 发布 Maven Central——本仓首个公开发布（git 锚=tag `v1.0.7`），配套 Framework 1.1.3
