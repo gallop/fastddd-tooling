@@ -259,9 +259,15 @@ public class InitProjectMojo extends AbstractMojo {
         return properties;
     }
 
+    /**
+     * 目标 Framework 版本须在兼容矩阵登记：{@code framework-lines}（平台基线线）或
+     * {@code compatible-tuples}（认证配套元组）任一处有登记即可。Framework 1.1.x 的认证版本只登记在
+     * 元组里，只查 {@code framework-lines} 会对认证过的配套版本误告警。
+     */
     private void validateFrameworkVersionAgainstMatrix(String resolved) {
         try {
-            if (CompatibilityMatrix.load().manifestFor(resolved) == null) {
+            CompatibilityMatrix matrix = CompatibilityMatrix.load();
+            if (matrix.manifestFor(resolved) == null && !matrix.isCompatible(null, null, resolved)) {
                 getLog().warn("目标 Framework 版本 " + resolved
                         + " 未在兼容矩阵登记，生成项目可能引用未经验证的依赖组合");
             }
