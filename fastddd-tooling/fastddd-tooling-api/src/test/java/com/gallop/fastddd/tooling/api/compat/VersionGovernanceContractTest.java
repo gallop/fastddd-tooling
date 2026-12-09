@@ -67,6 +67,23 @@ class VersionGovernanceContractTest {
     }
 
     /**
+     * 安全修复覆盖（2026-12，依据 OWASP Dependency-Check）：Tooling 依赖带进来的 FreeMarker 2.3.34、
+     * plexus-utils 3.5.1、postgresql 42.7.11、guava 31.1-jre 各带已知高危漏洞。根 POM 用显式受管条目覆盖
+     * import 进来的版本（显式条目优先于 import）；条目被删掉或被改回受影响版本时这里失败。
+     */
+    @Test
+    void toolingRootManagesSecurityFixVersionsOfVulnerableThirdPartyLibraries() throws Exception {
+        File rootPom = findRootPom();
+        Element dependencyManagement = firstChild(parse(rootPom).getDocumentElement(), "dependencyManagement");
+
+        assertThat(managedVersion(dependencyManagement, "org.freemarker", "freemarker")).isEqualTo("2.3.35");
+        assertThat(managedVersion(dependencyManagement, "org.codehaus.plexus", "plexus-utils"))
+                .isEqualTo("3.6.1");
+        assertThat(managedVersion(dependencyManagement, "org.postgresql", "postgresql")).isEqualTo("42.7.12");
+        assertThat(managedVersion(dependencyManagement, "com.google.guava", "guava")).isEqualTo("32.0.1-jre");
+    }
+
+    /**
      * 合成验证模式标志（{@code -Dfastddd.matrix.syntheticValidation=true}）。
      *
      * <p>仅供隔离验证链使用合成差异化版本（如 9.9.x-axis-SNAPSHOT）暴露版本耦合缺陷：
@@ -200,6 +217,25 @@ class VersionGovernanceContractTest {
             }
         }
         return false;
+    }
+
+    /** dependencyManagement 里某个坐标的版本字面量；没有受管条目时返回 {@code null}。 */
+    private static String managedVersion(Element dependencyManagement, String groupId, String artifactId) {
+        Element dependencies = firstChild(dependencyManagement, "dependencies");
+        if (dependencies == null) return null;
+        NodeList depList = dependencies.getElementsByTagName("dependency");
+        for (int i = 0; i < depList.getLength(); i++) {
+            Element dependency = (Element) depList.item(i);
+            Element gid = firstChild(dependency, "groupId");
+            Element aid = firstChild(dependency, "artifactId");
+            Element version = firstChild(dependency, "version");
+            if (gid != null && groupId.equals(gid.getTextContent().trim())
+                    && aid != null && artifactId.equals(aid.getTextContent().trim())
+                    && version != null) {
+                return version.getTextContent().trim();
+            }
+        }
+        return null;
     }
 
     private static Document parse(File pom) {

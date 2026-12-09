@@ -94,6 +94,19 @@ class ArchetypeVersionDecouplingContractTest {
                 "README 不得以 Framework 版本调用插件（历史耦合缺陷）");
     }
 
+    /**
+     * 安全修复覆盖（2026-12，依据 OWASP Dependency-Check）：原型 POM 同样以 spring-boot-starter-parent 为
+     * parent，Commons Lang 的修复版本和 {@code tomcat.version} 一样要走 Boot 官方版本属性。
+     */
+    @Test
+    void archetypePomDeclaresSecurityFixVersionsOfBootManagedLibraries() throws Exception {
+        String pom = archetypeResource("src/main/resources/archetype-resources/pom.xml");
+
+        assertTrue(pom.contains("<tomcat.version>10.1.59</tomcat.version>"), "原型 POM 须声明 tomcat.version");
+        assertTrue(pom.contains("<commons-lang3.version>3.18.0</commons-lang3.version>"),
+                "原型 POM 须声明 commons-lang3.version");
+    }
+
     // ==================== 定位/解析辅助 ====================
 
     private static File archetypeResourceFile(String relative) {
