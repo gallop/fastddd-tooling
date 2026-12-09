@@ -73,10 +73,28 @@ jobs:
       continue-on-error: true
     
     - name: Check for security vulnerabilities
+      # 没有 NVD API Key 时，dependency-check 下载漏洞库会报 Invalid API Key，这一步扫描不出任何结果。
+      # 插件不会自己去读环境变量：用 nvdApiKeyEnvironmentVariable 指定从哪个环境变量取 key，名称要和
+      # 仓库里登记的 secret 一致。同时生成 JSON，便于用脚本汇总结果。
+      env:
+        NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
       run: |
-        ./mvnw org.owasp:dependency-check-maven:check -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
+        ./mvnw org.owasp:dependency-check-maven:check -B -DnvdApiKeyEnvironmentVariable=NVD_API_KEY -Dformats=HTML,JSON -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
       continue-on-error: true
-    
+
+    # 扫描报告只落在 runner 上各个模块的 target 目录里。不上传的话，PR 上除了日志里的一句结论，
+    # 看不到具体是哪些依赖、哪些漏洞。
+    - name: Upload dependency check report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: dependency-check-report
+        path: |
+          **/target/dependency-check-report.html
+          **/target/dependency-check-report.json
+        if-no-files-found: ignore
+        retention-days: 14
+
     - name: Build application
       run: |
         ./mvnw package -DskipTests -B -Drevision=$TOOLING_REVISION -Dfastddd-framework.version=$FRAMEWORK_VERSION
