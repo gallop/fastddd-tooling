@@ -120,6 +120,32 @@
         Framework BOM 使用独立的 fastddd-framework.version；Tooling 自模块继续随本仓 revision。
         校验见 VersionGovernanceContractTest（上游版本解耦 + Tooling 内部版本完整性 + 兼容矩阵）。
       -->
+      <!--
+        安全修复覆盖（2026-12，依据 OWASP Dependency-Check 报告）：Tooling 依赖带进来的 freemarker 2.3.34、
+        plexus-utils 3.5.1（maven-plugin-api 3.9.5）、postgresql 42.7.11、guava 31.1-jre（javaparser-symbol-solver-core）
+        各带已知高危漏洞。显式受管条目优先于下面 import 的 fastddd-bom 带进来的版本；
+        上游受管版本不低于这些版本后可移除。
+      -->
+      <dependency>
+        <groupId>org.freemarker</groupId>
+        <artifactId>freemarker</artifactId>
+        <version>2.3.35</version>
+      </dependency>
+      <dependency>
+        <groupId>org.codehaus.plexus</groupId>
+        <artifactId>plexus-utils</artifactId>
+        <version>3.6.1</version>
+      </dependency>
+      <dependency>
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+        <version>42.7.12</version>
+      </dependency>
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>32.0.1-jre</version>
+      </dependency>
       <dependency>
         <groupId>io.github.gallop.fastddd</groupId>
         <artifactId>fastddd-bom</artifactId>

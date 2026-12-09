@@ -161,6 +161,20 @@ class GeneratedProjectVersionDecouplingTest {
         assertThat(pom.substring(propertiesEnd)).doesNotContain(FRAMEWORK_VERSION);
     }
 
+    /**
+     * 安全修复覆盖（2026-12，依据 OWASP Dependency-Check）：生成工程以 spring-boot-starter-parent 为 parent，
+     * import fastddd-bom 覆盖不了从 parent 继承的 Boot 直接受管条目，Commons Lang 和 Tomcat 一样要靠 Boot 官方
+     * 版本属性带上来（Netty、Jackson、Log4j2 由 import 的 fastddd-bom 带上来）。少了这些属性，
+     * 新生成的工程会带着已知高危漏洞启动。
+     */
+    @Test
+    void generatedPomDeclaresSecurityFixVersionsOfBootManagedLibraries() throws Exception {
+        Document doc = parse(renderer.render("project/pom.xml.ftl", contextWithDistinctVersions()));
+
+        assertThat(propertyOf(doc, "tomcat.version")).isEqualTo("10.1.59");
+        assertThat(propertyOf(doc, "commons-lang3.version")).isEqualTo("3.18.0");
+    }
+
     // ==================== 辅助 ====================
 
     private TemplateContext contextWithDistinctVersions() {

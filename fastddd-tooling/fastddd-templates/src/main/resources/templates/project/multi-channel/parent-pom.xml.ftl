@@ -27,6 +27,9 @@
              ${msg.proj.mc.parentpom.tomcatNote2}
              ${msg.proj.mc.parentpom.tomcatNote3} -->
         <tomcat.version>10.1.59</tomcat.version>
+        <!-- ${msg.proj.mc.parentpom.depsNote1}
+             ${msg.proj.mc.parentpom.depsNote2} -->
+        <commons-lang3.version>3.18.0</commons-lang3.version>
         <maven.compiler.release>${javaVersion}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <springdoc.version>2.8.17</springdoc.version>
