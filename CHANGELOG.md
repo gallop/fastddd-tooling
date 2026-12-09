@@ -46,9 +46,9 @@ certification evidence.
   source-build tip (both version properties, because the version-governance contract test only
   accepts registered pairs). The plugin README now carries the current version and explains that
   `tables` takes real table names and which database drivers ship with the plugin.
-- CI: PR validation builds with the registered release pair, and the OWASP dependency-check step
-  really scans now that the runner has an NVD API key (it had been failing on runners without
-  one, behind `continue-on-error`).
+- CI: PR validation builds with the registered release pair. The OWASP dependency-check step now
+  gets the NVD API key from the runner's environment (`nvdApiKeyEnvironmentVariable`); before, it
+  failed for want of a key and produced no findings. The step is still `continue-on-error`.
 
 ### Security
 - The root POM explicitly manages the fixed versions of four third-party libraries with known

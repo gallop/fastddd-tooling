@@ -37,8 +37,9 @@
 - README 里的版本与发布对齐：插件版本、`archetypeVersion`、源码构建提示（版本治理契约测试只认已登记
   的组合，所以两个版本属性都要给）。插件 README 改成当前版本，并说明 `tables` 要填真实表名、插件
   自带哪些数据库驱动。
-- CI：PR 校验按已登记的发布组合构建；OWASP dependency-check 在 runner 有了 NVD API Key 之后真正
-  生效（之前在 runner 上因为没有 key 而失败，步骤带 `continue-on-error`）。
+- CI：PR 校验按已登记的发布组合构建。OWASP dependency-check 这一步改成从 runner 的环境变量读
+  NVD API Key（`nvdApiKeyEnvironmentVariable`）；之前因为没有 key 而失败，扫不出任何结果。这一步
+  仍然带 `continue-on-error`。
 
 ### Security
 - 根 POM 显式管理四个带已知漏洞的第三方依赖的修复版本：FreeMarker 2.3.35、plexus-utils 3.6.1、
