@@ -23,7 +23,7 @@ FastDDD框架的Maven插件，提供代码生成、数据库文档生成等功�
         <plugin>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fastddd-maven-plugin</artifactId>
-            <version>1.0.7</version>
+            <version>1.0.8</version>
         </plugin>
     </plugins>
 </build>
@@ -121,7 +121,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.7</version>
+    <version>1.0.8</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -149,7 +149,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.7</version>
+    <version>1.0.8</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -214,7 +214,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.7</version>
+    <version>1.0.8</version>
     <dependencies>
         <dependency>
             <groupId>com.h2database</groupId>
@@ -347,7 +347,7 @@ mvn fastddd:generate-code \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.7</version>
+    <version>1.0.8</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>

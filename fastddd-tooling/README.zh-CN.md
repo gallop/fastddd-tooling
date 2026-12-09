@@ -20,7 +20,7 @@
 ### 代码生成
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:generate-code \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-code \
   -Dcodegen.url=jdbc:mysql://localhost:3306/your_db \
   -Dcodegen.username=root \
   -Dcodegen.password=123456 \
@@ -31,7 +31,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:generate-code \
 ### 数据库文档生成
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:generate-doc \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-doc \
   -Dfastdoc.url=jdbc:mysql://localhost:3306/your_db \
   -Dfastdoc.username=root \
   -Dfastdoc.password=123456 \
@@ -44,7 +44,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.7:generate-doc \
 mvn archetype:generate \
   -DarchetypeGroupId=io.github.gallop.fastddd \
   -DarchetypeArtifactId=fastddd-project-archetype \
-  -DarchetypeVersion=1.0.6 \
+  -DarchetypeVersion=1.0.8 \
   -DgroupId=com.example \
   -DartifactId=my-project \
   -Dversion=1.0.0-SNAPSHOT

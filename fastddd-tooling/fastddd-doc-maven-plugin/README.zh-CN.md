@@ -8,7 +8,7 @@
 ## 用法
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-doc-maven-plugin:1.0.0:generate \
+mvn io.github.gallop.fastddd:fastddd-doc-maven-plugin:1.0.8:generate \
   -DscanPackage=com.example.shop \
   -Dfastdoc.language=zh
 ```
