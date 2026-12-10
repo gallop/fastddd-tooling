@@ -105,8 +105,8 @@ mvn fastddd:generate-doc \
 | `fastdoc.driverClassName` | 数据库驱动类名。可选：不设置时按 JDBC URL 自动检测 | 按 URL 检测 |
 | `fastdoc.outputDir` | 输出目录 | `target/fastdoc` |
 | `fastdoc.format` | 输出格式 | `both` |
-| `fastdoc.includeSystemTables` | 是否包含系统表 | `false` |
-| `fastdoc.tablePattern` | 表名过滤模式 | 无 |
+| `fastdoc.includeSystemTables` | 本版不起作用（见 generate-doc 下的已知问题） | `false` |
+| `fastdoc.tablePattern` | 本版不起作用 | 无 |
 | `fastdoc.generateSeparateTableDocs` | 是否生成单独的表文档 | `true` |
 | `fastdoc.title` | 文档标题 | 项目名称 + " 数据库文档" |
 | `fastdoc.description` | 文档描述 | 无 |
@@ -127,7 +127,7 @@ mvn fastddd:generate-doc \
         <username>root</username>
         <password>password</password>
         <basePackage>com.example</basePackage>
-        <tables>user,order,product</tables>
+        <tables>t_user,t_order,t_product</tables>
         <tablePrefix>t_</tablePrefix>
         <author>gallop</author>
         <useLombok>true</useLombok>
@@ -179,7 +179,7 @@ mvn fastddd:generate-code \
   -Dcodegen.username=root \
   -Dcodegen.password=password \
   -Dcodegen.basePackage=com.example \
-  -Dcodegen.tables=user,order \
+  -Dcodegen.tables=t_user,t_order \
   -Dcodegen.tablePrefix=t_ \
   -Dcodegen.author=gallop
 ```
@@ -195,6 +195,8 @@ mvn fastddd:generate-doc \
   -Dfastdoc.title="测试数据库文档" \
   -Dfastdoc.author=gallop
 ```
+
+> **已知问题**：`generate-doc` 会把名字以 `sys`、`system`、`user_`、`all_`、`dba_`、`mysql`、`pg_` 开头的表当成系统表，不写进文档，构建仍然成功。`sys_user` 这类表会受影响；本版用 `includeSystemTables`、`tablePattern` 也关不掉。
 
 ## 支持的数据库
 
@@ -355,7 +357,7 @@ mvn fastddd:generate-code \
         <basePackage>com.example</basePackage>
         <modelType>RICH</modelType>
         <enableCQRS>true</enableCQRS>
-        <tables>user,order</tables>
+        <tables>t_user,t_order</tables>
         <author>gallop</author>
     </configuration>
     <executions>

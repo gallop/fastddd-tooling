@@ -1,3 +1,11 @@
+# Tooling 1.0.8 升格 current（2026-12-10，Central Publish 落地）：
+#   (1.0.8, 1.1.4) candidate→current；(1.0.7, 1.1.3) current→released 同日降格；git 锚=tag v1.0.8。
+#   发布链=GitHub Actions Central Release〔main=8c3afff，run 48432209443：门禁 clean verify 12 模块
+#   BUILD SUCCESS、236 测 0 失败 0 错误〔4 按环境跳过〕，fw 1.1.4 由 Maven Central 直解〕→GPG 签名
+#   →Portal 暂存〔deployment ca5836b1，11 GAV：26 jar〔9 主 jar+9 sources+8 javadoc〕+11 pom、
+#   37 个 .asc 签名，Portal 校验通过，人工核对后 Publish〕→repo1 同步亲证〔11 pom/26 jar 从 Central
+#   下载、sha1 全部通过；Central 上的 1.0.8 插件按 README 生成项目并编译通过；generate-code/generate-doc
+#   不传 driverClassName 连上 MySQL 并跑完〕。
 # Tooling 1.0.8 候选登记（2026-12-09，配套 Framework 1.1.4）：
 #   compatible-tuples 追加 (1.0.8, 1.1.4) candidate——目标=Maven Central 发布（fw 1.1.4 已在 Central）。
 #   本仓 1.0.8 的内容=generate-code/generate-doc 的驱动自动识别结果回写配置（不带 driverClassName
@@ -177,10 +185,10 @@ compatible-tuples:
   - studio: "1.0.0-jdk21-SNAPSHOT"
     tooling: "1.0.7"
     framework: "1.1.3"
-    status: current
-    description: "当前认证元组（2026-11-15 首个 Maven Central 公开发布——Portal Publish 落地 repo1 同步亲证〔阿里云镜像 pom/sources/javadoc 200×N，内容级验证=Eco-004 scm/url 与 fast-ddd-common 1.1.3 在场〕，git 锚=tag v1.0.7；发布链=GitHub Actions Central Release〔run 43608855821 门禁 152 测绿〕→GPG 签名→Portal 暂存〔deployment cd2e4175，人工核对 11 GAV 216 文件〕→Publish；2026-11-14 Owner 拍板「1.0.7×fw1.1.3 配套发布批」——对齐 Central 唯一在架 Framework 线）：Tooling 1.0.7 开源就绪与配套批——ECO-004 公开 url/scm 补入〔Sonatype Central 校验前置，flattened pom 全 reactor 携带〕+README 开源三批〔脱敏/Central 事实对齐/功能叙述与使用演示〕+CredentialScanTest AI Key 片段拆分锚〔变异验证杀伤力恒等〕+内网叙事脱敏〔CHANGELOG 内网地址/矩阵内部仓叙事〕；配套实证=fw1.1.3〔Central 直解〕12 模块编译 SUCCESS+全量测试 148/0/2 绿〔唯一红=治理契约拦截未登记组合即本登记解除〕+1.1.3 构建插件生成项目自动 pin 1.1.3 且 Central-only 编译 exit0"
+    status: released
+    description: "已发布历史记录（2026-11-15 首个 Maven Central 公开发布，2026-12-10 Tooling 1.0.8 发布时降格 released；Portal Publish 落地 repo1 同步亲证〔阿里云镜像 pom/sources/javadoc 200×N，内容级验证=Eco-004 scm/url 与 fast-ddd-common 1.1.3 在场〕，git 锚=tag v1.0.7；发布链=GitHub Actions Central Release〔run 43608855821 门禁 152 测绿〕→GPG 签名→Portal 暂存〔deployment cd2e4175，人工核对 11 GAV 216 文件〕→Publish；2026-11-14 Owner 拍板「1.0.7×fw1.1.3 配套发布批」——对齐 Central 唯一在架 Framework 线）：Tooling 1.0.7 开源就绪与配套批——ECO-004 公开 url/scm 补入〔Sonatype Central 校验前置，flattened pom 全 reactor 携带〕+README 开源三批〔脱敏/Central 事实对齐/功能叙述与使用演示〕+CredentialScanTest AI Key 片段拆分锚〔变异验证杀伤力恒等〕+内网叙事脱敏〔CHANGELOG 内网地址/矩阵内部仓叙事〕；配套实证=fw1.1.3〔Central 直解〕12 模块编译 SUCCESS+全量测试 148/0/2 绿〔唯一红=治理契约拦截未登记组合即本登记解除〕+1.1.3 构建插件生成项目自动 pin 1.1.3 且 Central-only 编译 exit0"
   - studio: "1.0.0-jdk21-SNAPSHOT"
     tooling: "1.0.8"
     framework: "1.1.4"
-    status: candidate
-    description: "候选元组（2026-12-09 登记，待 Maven Central 发布后升格 current）：Tooling 1.0.8 配套 Framework 1.1.4——插件修复〔generate-code/generate-doc 按 JDBC URL 自动识别驱动并回写配置，不带 driverClassName 也能生成；连不上数据库、指定的表不存在时构建失败并列出库里真实的表名〕+init-project 安全骨架补 AppPermissionService〔两个 SPI 都要实现，生成的 README 写明〕+模板修复〔README 的 JWT_SECRET 步骤、多渠道放行清单对齐框架默认值〔精确认证路径+文档路径〕、没有可选模块时不输出空的 fastddd 键、依赖统一引用 fastddd.version 属性〕+依赖安全升级〔FreeMarker 2.3.35、plexus-utils 3.6.1、PostgreSQL 42.7.12、Guava 32.0.1-jre；生成工程带 commons-lang3.version 3.18.0〕；PR 校验与 Central Release 按 (1.0.8, 1.1.4) 构建，fw 1.1.4 由 Maven Central 直解"
+    status: current
+    description: "当前认证元组（2026-12-10 发布 Maven Central——repo1 同步亲证；git 锚=tag v1.0.8；发布链=GitHub Actions Central Release〔run 48432209443 门禁 236 测绿〕→GPG 签名→Portal 暂存〔deployment ca5836b1，人工核对 11 GAV 后 Publish〕；2026-12-09 登记候选，同日 1.0.7 元组降格 released）：Tooling 1.0.8 配套 Framework 1.1.4——插件修复〔generate-code/generate-doc 按 JDBC URL 自动识别驱动并回写配置，不带 driverClassName 也能生成；连不上数据库、指定的表不存在时构建失败并列出库里真实的表名〕+init-project 安全骨架补 AppPermissionService〔两个 SPI 都要实现，生成的 README 写明〕+模板修复〔README 的 JWT_SECRET 步骤、多渠道放行清单对齐框架默认值〔精确认证路径+文档路径〕、没有可选模块时不输出空的 fastddd 键、依赖统一引用 fastddd.version 属性〕+依赖安全升级〔FreeMarker 2.3.35、plexus-utils 3.6.1、PostgreSQL 42.7.12、Guava 32.0.1-jre；生成工程带 commons-lang3.version 3.18.0〕；PR 校验与 Central Release 按 (1.0.8, 1.1.4) 构建，fw 1.1.4 由 Maven Central 直解"

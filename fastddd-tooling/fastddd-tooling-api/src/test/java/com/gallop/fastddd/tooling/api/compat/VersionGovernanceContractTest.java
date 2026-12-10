@@ -139,24 +139,27 @@ class VersionGovernanceContractTest {
     }
 
     /**
-     * 1.0.8 配套 Framework 1.1.4：元组已登记，且中央仓库发布之前它是 candidate——矩阵里不能出现
-     * 一个尚未发布的 current，current 认证元组仍是 (1.0.7, 1.1.3)。发布之后本断言随升格一起改。
+     * 1.0.8 配套 Framework 1.1.4 已发布到 Maven Central：它是唯一的 current 认证元组，上一个认证元组
+     * (1.0.7, 1.1.3) 降为 released——矩阵里不能出现两个 current，已发布过的元组也不能再标成 candidate。
      */
     @Test
-    void matrixRegistersTooling108WithFramework114AsCandidateUntilPublished() {
+    void publishedTooling108IsTheOnlyCurrentTupleAnd107IsReleased() {
         CompatibilityMatrix matrix = CompatibilityMatrix.load();
-        CompatibilityMatrix.CompatibleTuple candidate = matrix.getCompatibleTuples().stream()
-                .filter(t -> "1.0.8".equals(t.tooling()) && "1.1.4".equals(t.framework()))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("兼容矩阵须登记元组 (tooling 1.0.8, framework 1.1.4)"));
-        assertThat(candidate.status()).isEqualTo("candidate");
 
         assertThat(matrix.getCompatibleTuples())
                 .filteredOn(t -> "current".equals(t.status()))
                 .extracting(CompatibilityMatrix.CompatibleTuple::tooling,
                         CompatibilityMatrix.CompatibleTuple::framework)
-                .as("current 认证元组须有且只有一个，且在 1.0.8 发布前仍是 (1.0.7, 1.1.3)")
-                .containsExactly(tuple("1.0.7", "1.1.3"));
+                .as("current 认证元组须有且只有一个，且是已发布的 (1.0.8, 1.1.4)")
+                .containsExactly(tuple("1.0.8", "1.1.4"));
+
+        CompatibilityMatrix.CompatibleTuple previous = matrix.getCompatibleTuples().stream()
+                .filter(t -> "1.0.7".equals(t.tooling()) && "1.1.3".equals(t.framework()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("兼容矩阵须登记元组 (tooling 1.0.7, framework 1.1.3)"));
+        assertThat(previous.status())
+                .as("1.0.7 在 1.0.8 发布时降格 released，历史已发布兼容记录保留")
+                .isEqualTo("released");
     }
 
     // ==================== POM 解析辅助 ====================

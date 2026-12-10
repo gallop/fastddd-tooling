@@ -10,11 +10,16 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ---
 
-## [1.0.8] - unreleased
+## [1.0.8] - 2026-12-10
 
-Release candidate, pairing Framework 1.1.4 (on Maven Central). This entry moves to the release
-date once 1.0.8 is published to Maven Central, together with the release chain and the
-certification evidence.
+Published to Maven Central on 2026-12-10 (git anchor tag `v1.0.8`), pairing Framework 1.1.4.
+Release chain: GitHub Actions Central Release (run 48432209443 on `main` = `8c3afff`; gate: full
+test suite on Linux, 236 tests, 0 failures, 4 skipped by environment) → GPG-signed bundle →
+Central Portal staging (manually reviewed: 11 GAVs — 26 jars, 11 POMs, 37 signatures) → Publish;
+the repo1 sync was verified: served since 2026-12-10 00:17 UTC, 11 POMs and 26 jars downloaded from Maven
+Central with every sha1 checked; the README's project scaffolded with the 1.0.8 plugin resolved from Central
+pins Framework 1.1.4 and compiles; `generate-code` and `generate-doc` connected to MySQL and ran to
+completion without `driverClassName`.
 
 ### Fixed
 - `generate-code` and `generate-doc` did not work without `-D…driverClassName`: the result of the
@@ -38,17 +43,28 @@ certification evidence.
 - In the generated `pom.xml` the `fastddd.version` property was declared but never referenced,
   and dependencies carried literal versions. They now reference `${fastddd.version}`, so a
   Framework upgrade is a one-line change.
+- `init-project` warned `目标 Framework 版本 … 未在兼容矩阵登记` for certified Framework versions
+  such as 1.1.3: the check consulted `framework-lines` only, while the certified pairings live in
+  `compatible-tuples`. A version registered in either place no longer warns; an unregistered one
+  still does.
 
 ### Changed
 - Newly generated projects use Framework 1.1.4 by default: the compatibility matrix registers the
-  tuple (1.0.8, 1.1.4) — as a candidate first, promoted to current after the publication.
+  tuple (1.0.8, 1.1.4), promoted to current with this publication; (1.0.7, 1.1.3) is released now.
 - README versions aligned with the release: plugin versions, `archetypeVersion`, and the
   source-build tip (both version properties, because the version-governance contract test only
   accepts registered pairs). The plugin README now carries the current version and explains that
   `tables` takes real table names and which database drivers ship with the plugin.
-- CI: PR validation builds with the registered release pair. The OWASP dependency-check step now
-  gets the NVD API key from the runner's environment (`nvdApiKeyEnvironmentVariable`); before, it
-  failed for want of a key and produced no findings. The step is still `continue-on-error`.
+- CI: PR validation builds with the registered release pair. The dependency vulnerability scan
+  left the `continue-on-error` step inside `validate-pr` and became its own check,
+  `Dependency Vulnerability Scan`, required on `main`: a red scan now blocks the merge. It runs
+  `install` and then `dependency-check:aggregate` with `failBuildOnCVSS=7`; the NVD API key comes
+  from the runner's environment (`nvdApiKeyEnvironmentVariable`). The suppression list
+  `dependency-check-suppressions.xml` holds 14 family-based rules with expiry dates: 12 for
+  Spring Framework 6.2.19 (2027-06-30) and 2 for mysql-connector-j 9.7.0 (2027-01-31), the same
+  rules and dates as the framework repository's list for those families. The JavaScript analyzers
+  (retire.js, node) stay off, as in the framework repository, so the DOMPurify embedded in
+  `swagger-ui` is not evaluated here either; tracked separately.
 
 ### Security
 - The root POM explicitly manages the fixed versions of four third-party libraries with known
@@ -56,6 +72,12 @@ certification evidence.
   32.0.1-jre. A contract test pins them.
 - Generated projects declare `commons-lang3.version` (3.18.0): with `spring-boot-starter-parent`
   as the parent, a BOM import cannot override the entries Boot manages directly.
+
+### Known issues
+- `generate-doc` treats every table whose name starts with `sys`, `system`, `user_`, `all_`, `dba_`, `mysql` or
+  `pg_` as a system table and leaves it out (for example `sys_user`), while the build still succeeds. Present
+  since 1.0.7 and not fixed in this release; the `fastdoc.includeSystemTables` and `fastdoc.tablePattern`
+  parameters currently have no effect, so the behaviour cannot be switched off.
 
 ## [1.0.7] - 2026-11-15
 

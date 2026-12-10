@@ -6,7 +6,7 @@
 
 FastDDD Tooling Community is the development-time toolchain of FastDDD: a stable Tooling API, code and document generation engines, project templates, and Maven plugins for project initialization and code generation. It depends on FastDDD Framework Community and does not depend on FastDDD Studio Pro.
 
-> **Status: 1.0.8 release candidate** — pairing Framework **1.1.4** (on Maven Central). 1.0.8 itself is not on Maven Central yet; until it is published, keep using 1.0.7. Tooling and Framework versions evolve independently; valid combinations are governed by the in-repo compatibility matrix.
+> **Status: 1.0.8 released** (2026-12-10, Maven Central) — pairing Framework **1.1.4**. Tooling and Framework versions evolve independently; valid combinations are governed by the in-repo compatibility matrix.
 
 ## Features
 

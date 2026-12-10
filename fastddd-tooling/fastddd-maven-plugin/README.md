@@ -105,8 +105,8 @@ mvn fastddd:generate-doc \
 | `fastdoc.driverClassName` | Database driver class name. Optional: when it is not set, the driver is detected from the JDBC URL | Detected from the URL |
 | `fastdoc.outputDir` | Output directory | `target/fastdoc` |
 | `fastdoc.format` | Output format | `both` |
-| `fastdoc.includeSystemTables` | Whether to include system tables | `false` |
-| `fastdoc.tablePattern` | Table name filter pattern | None |
+| `fastdoc.includeSystemTables` | No effect in this version (see the known issue under generate-doc) | `false` |
+| `fastdoc.tablePattern` | No effect in this version | None |
 | `fastdoc.generateSeparateTableDocs` | Whether to generate separate per-table documents | `true` |
 | `fastdoc.title` | Document title | Project name + " 数据库文档" |
 | `fastdoc.description` | Document description | None |
@@ -127,7 +127,7 @@ mvn fastddd:generate-doc \
         <username>root</username>
         <password>password</password>
         <basePackage>com.example</basePackage>
-        <tables>user,order,product</tables>
+        <tables>t_user,t_order,t_product</tables>
         <tablePrefix>t_</tablePrefix>
         <author>gallop</author>
         <useLombok>true</useLombok>
@@ -179,7 +179,7 @@ mvn fastddd:generate-code \
   -Dcodegen.username=root \
   -Dcodegen.password=password \
   -Dcodegen.basePackage=com.example \
-  -Dcodegen.tables=user,order \
+  -Dcodegen.tables=t_user,t_order \
   -Dcodegen.tablePrefix=t_ \
   -Dcodegen.author=gallop
 ```
@@ -195,6 +195,8 @@ mvn fastddd:generate-doc \
   -Dfastdoc.title="测试数据库文档" \
   -Dfastdoc.author=gallop
 ```
+
+> **Known issue**: `generate-doc` leaves out every table whose name starts with `sys`, `system`, `user_`, `all_`, `dba_`, `mysql` or `pg_`, because it treats them as system tables, and the build still succeeds. Tables such as `sys_user` are affected; `includeSystemTables` and `tablePattern` cannot switch it off in this version.
 
 ## Supported Databases
 
@@ -355,7 +357,7 @@ mvn fastddd:generate-code \
         <basePackage>com.example</basePackage>
         <modelType>RICH</modelType>
         <enableCQRS>true</enableCQRS>
-        <tables>user,order</tables>
+        <tables>t_user,t_order</tables>
         <author>gallop</author>
     </configuration>
     <executions>
