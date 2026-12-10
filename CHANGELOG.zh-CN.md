@@ -10,10 +10,14 @@
 
 ---
 
-## [1.0.8] - 未发布
+## [1.0.8] - 2026-12-10
 
-候选版本，配套 Framework 1.1.4（已在 Maven Central）。1.0.8 发布到 Maven Central 之后，本条改成发布日期，
-并补上发布链和配套实证。
+2026-12-10 发布 Maven Central（git 锚=tag `v1.0.8`），配套 Framework 1.1.4。发布链：GitHub Actions
+Central Release（run 48432209443，`main` = `8c3afff`；门禁 = Linux 全量测试 236 个，0 失败，4 个按环境
+跳过）→ GPG 签名 bundle → Central Portal 暂存（人工核对 11 GAV：26 个 jar、11 个 pom、37 个签名）→
+Publish；repo1 同步亲证（2026-12-10 00:17 UTC 起可拉取：11 个 pom、26 个 jar 从中央仓库下载成功并逐个
+通过 sha1 校验；用中央仓库上的 1.0.8 按 README 的命令生成项目，固定 Framework 1.1.4、Tooling 1.0.8，
+编译通过；`generate-code`、`generate-doc` 不传 `driverClassName` 连上了 MySQL 并跑完）。
 
 ### Fixed
 - `generate-code`、`generate-doc` 不带 `-D…driverClassName` 时用不了：驱动自动识别的结果没有写回配置，
@@ -30,22 +34,34 @@
 - 没有选任何可选模块时，`application.yml` 里输出一个空的 `fastddd:` 键。现在没有子项就不输出。
 - 生成的 `pom.xml` 里 `fastddd.version` 属性声明了但没有被引用，依赖写的是字面版本。现在统一引用
   `${fastddd.version}`，升级 Framework 只改一处。
+- `init-project` 对认证过的 Framework 版本（例如 1.1.3）误报 `目标 Framework 版本 … 未在兼容矩阵登记`：
+  校验只查了 `framework-lines`，认证配套登记在 `compatible-tuples`。现在两处任一有登记就不告警，两处
+  都没有登记的版本仍然告警。
 
 ### Changed
-- 新生成的项目默认使用 Framework 1.1.4：兼容矩阵登记元组 (1.0.8, 1.1.4)，先按 candidate，发布后
-  升格 current。
+- 新生成的项目默认使用 Framework 1.1.4：兼容矩阵登记元组 (1.0.8, 1.1.4)，随本次发布升格 current；
+  (1.0.7, 1.1.3) 降为 released。
 - README 里的版本与发布对齐：插件版本、`archetypeVersion`、源码构建提示（版本治理契约测试只认已登记
   的组合，所以两个版本属性都要给）。插件 README 改成当前版本，并说明 `tables` 要填真实表名、插件
   自带哪些数据库驱动。
-- CI：PR 校验按已登记的发布组合构建。OWASP dependency-check 这一步改成从 runner 的环境变量读
-  NVD API Key（`nvdApiKeyEnvironmentVariable`）；之前因为没有 key 而失败，扫不出任何结果。这一步
-  仍然带 `continue-on-error`。
+- CI：PR 校验按已登记的发布组合构建。依赖漏洞扫描从 `validate-pr` 里带 `continue-on-error` 的一步，
+  改成单独的检查 `Dependency Vulnerability Scan`，并且是 `main` 的必过检查，变红会拦住合并：先
+  `install`，再 `dependency-check:aggregate`，`failBuildOnCVSS=7`，NVD API Key 从 runner 的环境变量
+  读（`nvdApiKeyEnvironmentVariable`）。压制清单 `dependency-check-suppressions.xml` 有 14 条，按家族
+  写、都带到期日：Spring Framework 6.2.19 的 12 条（2027-06-30），mysql-connector-j 9.7.0 的 2 条
+  （2027-01-31），和框架仓清单里同一组条目的规则、到期日一致。JavaScript 分析器（retire.js、node）
+  是关掉的，同框架仓；`swagger-ui` 内置的 DOMPurify 因此不在评估范围内，另行跟进。
 
 ### Security
 - 根 POM 显式管理四个带已知漏洞的第三方依赖的修复版本：FreeMarker 2.3.35、plexus-utils 3.6.1、
   PostgreSQL 42.7.12、Guava 32.0.1-jre。契约测试守住这几个版本。
 - 生成的工程声明 `commons-lang3.version`（3.18.0）：以 `spring-boot-starter-parent` 为 parent 时，
   BOM import 覆盖不了 Boot 直接受管的条目。
+
+### 已知问题
+- `generate-doc` 把名字以 `sys`、`system`、`user_`、`all_`、`dba_`、`mysql`、`pg_` 开头的表一律当成系统表跳过，
+  文档里没有这些表（例如 `sys_user`），构建仍然成功。1.0.7 就有这个问题，本版没有修；
+  `fastdoc.includeSystemTables`、`fastdoc.tablePattern` 两个参数目前不起作用，关不掉这个行为。
 
 ## [1.0.7] - 2026-11-15
 
