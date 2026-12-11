@@ -10,6 +10,35 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ---
 
+## [Unreleased]
+
+### Fixed
+
+- `generate-doc` documents the tables of the database named in the JDBC URL only. Tables were read without
+  naming the database, so on a MySQL server the tables of every other database ended up in this database's
+  documentation, and two tables with the same name had their columns mixed.
+- `generate-doc` treated every table whose name starts with `sys`, `system`, `user_`, `all_`, `dba_`, `mysql`
+  or `pg_` as a system table and left it out (for example `sys_user`) while the build still succeeded. This
+  was a known issue of 1.0.8; a system table is now recognised by the database and schema it lives in, not
+  by its name.
+- `fastdoc.includeSystemTables` and `fastdoc.tablePattern` were declared but never read (also a known issue
+  of 1.0.8); both take effect now. `generate-doc` prints one WARNING when there is no table to document.
+- `generate-code` read tables without naming the database as well: when a requested table was missing, the
+  table count in the message ("N tables in this database") included the tables of every other database on
+  the server, and without `codegen.tables` it generated code for those tables too. It now handles the
+  tables of the database named in the URL only.
+
+### Changed
+
+- `generate-doc` documents the database named in the JDBC URL only. To document every database of a
+  server, run it once per database. When the URL names no database, every table the connection can see
+  is still documented, except those kept in system databases and system schemas.
+- The fastdoc web starter (`fastddd-fastdoc-spring-boot-starter`) reads tables the same way as
+  `generate-doc`, so the documentation served by its endpoints changes with it: the tables of the
+  connected database only, and business tables with a name such as `sys_user` appear.
+- `fastdoc.tablePattern` takes JDBC wildcards (`%` any number of characters, `_` one character), several
+  patterns separated by commas, for example `t_order%,sys_user`.
+
 ## [1.0.8] - 2026-12-10
 
 Published to Maven Central on 2026-12-10 (git anchor tag `v1.0.8`), pairing Framework 1.1.4.

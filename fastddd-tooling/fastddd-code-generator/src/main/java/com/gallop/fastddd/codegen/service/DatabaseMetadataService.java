@@ -77,6 +77,22 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
     }
 
     /**
+     * 读表时使用的库：显式配置了 catalog 时用配置值，否则用连接的当前库。
+     *
+     * <p>不带库去读表，MySQL、SQL Server 驱动会把同一台服务器上其他库的表一并返回。</p>
+     *
+     * <p>JDBC URL 里没有写库名时，MySQL 驱动的 {@code getCatalog()} 返回空串。这时和以前一样不限库，
+     * 所以空串按 null 处理；带着空串去读，一张表都读不到。</p>
+     */
+    private String catalogOf(Connection conn) throws SQLException {
+        if (databaseConfig.getCatalog() != null && !databaseConfig.getCatalog().isBlank()) {
+            return databaseConfig.getCatalog();
+        }
+        String catalog = conn.getCatalog();
+        return catalog == null || catalog.isBlank() ? null : catalog;
+    }
+
+    /**
      * 获取所有表的元数据
      *
      * @return 表元数据列表
@@ -86,7 +102,7 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
 
         try (Connection conn = getConnection()) {
             DatabaseMetaData metaData = conn.getMetaData();
-            String catalog = databaseConfig.getCatalog();
+            String catalog = catalogOf(conn);
             String schema = databaseConfig.getSchema();
 
             // 获取所有表
@@ -112,11 +128,11 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
                     table.setEntityName(NamingUtils.underscoreToCamel(entityName, true));
                     
                     // 获取表的列信息
-                    getTableColumns(metaData, table);
-                    
+                    getTableColumns(metaData, catalog, schema, table);
+
                     // 获取表的主键信息
-                    getTablePrimaryKeys(metaData, table);
-                    
+                    getTablePrimaryKeys(metaData, catalog, schema, table);
+
                     tables.add(table);
                 }
             }
@@ -137,7 +153,7 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
     public TableMetadata getTable(String tableName) {
         try (Connection conn = getConnection()) {
             DatabaseMetaData metaData = conn.getMetaData();
-            String catalog = databaseConfig.getCatalog();
+            String catalog = catalogOf(conn);
             String schema = databaseConfig.getSchema();
 
             // 获取表信息
@@ -160,11 +176,11 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
                     table.setEntityName(NamingUtils.underscoreToCamel(entityName, true));
                     
                     // 获取表的列信息
-                    getTableColumns(metaData, table);
-                    
+                    getTableColumns(metaData, catalog, schema, table);
+
                     // 获取表的主键信息
-                    getTablePrimaryKeys(metaData, table);
-                    
+                    getTablePrimaryKeys(metaData, catalog, schema, table);
+
                     return table;
                 }
             }
@@ -180,11 +196,14 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
      * 获取表的列信息
      *
      * @param metaData 数据库元数据
+     * @param catalog  表所在的库
+     * @param schema   表所在的 schema
      * @param table    表元数据
      * @throws SQLException SQL异常
      */
-    private void getTableColumns(DatabaseMetaData metaData, TableMetadata table) throws SQLException {
-        try (ResultSet rs = metaData.getColumns(databaseConfig.getCatalog(), databaseConfig.getSchema(), table.getTableName(), "%")) {
+    private void getTableColumns(DatabaseMetaData metaData, String catalog, String schema, TableMetadata table)
+            throws SQLException {
+        try (ResultSet rs = metaData.getColumns(catalog, schema, table.getTableName(), "%")) {
             while (rs.next()) {
                 ColumnMetadata column = new ColumnMetadata();
                 
@@ -217,11 +236,14 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
      * 获取表的主键信息
      *
      * @param metaData 数据库元数据
+     * @param catalog  表所在的库
+     * @param schema   表所在的 schema
      * @param table    表元数据
      * @throws SQLException SQL异常
      */
-    private void getTablePrimaryKeys(DatabaseMetaData metaData, TableMetadata table) throws SQLException {
-        try (ResultSet rs = metaData.getPrimaryKeys(databaseConfig.getCatalog(), databaseConfig.getSchema(), table.getTableName())) {
+    private void getTablePrimaryKeys(DatabaseMetaData metaData, String catalog, String schema, TableMetadata table)
+            throws SQLException {
+        try (ResultSet rs = metaData.getPrimaryKeys(catalog, schema, table.getTableName())) {
             while (rs.next()) {
                 String columnName = rs.getString("COLUMN_NAME");
                 

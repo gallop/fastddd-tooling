@@ -67,7 +67,7 @@ mvn fastddd:generate-doc \
 |------|------|--------|
 | `codegen.driverClassName` | 数据库驱动类名。可选：不设置时按 JDBC URL 自动检测（见下文“支持的数据库”） | 按 URL 检测 |
 | `codegen.outputDir` | 输出目录 | `target/generated-sources/fastddd` |
-| `codegen.tables` | 要生成的表的真实表名（逗号分隔）。`tablePrefix` **不会**被拼到这些表名前面 | 所有表 |
+| `codegen.tables` | 要生成的表的真实表名（逗号分隔）。`tablePrefix` **不会**被拼到这些表名前面 | 当前库的所有表；URL 里没有写库名时是能看到的全部表 |
 | `codegen.tablePrefix` | 从表名推导生成的类名时去掉的前缀；不会补到 `tables` 的取值上 | 无 |
 | `codegen.generateEntity` | 是否生成实体类 | `true` |
 | `codegen.generateRepository` | 是否生成Repository接口 | `true` |
@@ -105,8 +105,8 @@ mvn fastddd:generate-doc \
 | `fastdoc.driverClassName` | 数据库驱动类名。可选：不设置时按 JDBC URL 自动检测 | 按 URL 检测 |
 | `fastdoc.outputDir` | 输出目录 | `target/fastdoc` |
 | `fastdoc.format` | 输出格式 | `both` |
-| `fastdoc.includeSystemTables` | 本版不起作用（见 generate-doc 下的已知问题） | `false` |
-| `fastdoc.tablePattern` | 本版不起作用 | 无 |
+| `fastdoc.includeSystemTables` | 是否把系统库、系统 schema 里的表（如 MySQL 的 `mysql` 库、PostgreSQL 的 `pg_catalog`）也写进文档。系统表按表所在的库和 schema 判断，不看表名，`sys_user` 这类表照常生成 | `false` |
+| `fastdoc.tablePattern` | 只写表名匹配的表：JDBC 通配符（`%` 任意多个字符，`_` 单个字符），逗号分隔多个模式，如 `t_order%,sys_user`。不设置时写当前库的全部业务表 | 无 |
 | `fastdoc.generateSeparateTableDocs` | 是否生成单独的表文档 | `true` |
 | `fastdoc.title` | 文档标题 | 项目名称 + " 数据库文档" |
 | `fastdoc.description` | 文档描述 | 无 |
@@ -196,7 +196,7 @@ mvn fastddd:generate-doc \
   -Dfastdoc.author=gallop
 ```
 
-> **已知问题**：`generate-doc` 会把名字以 `sys`、`system`、`user_`、`all_`、`dba_`、`mysql`、`pg_` 开头的表当成系统表，不写进文档，构建仍然成功。`sys_user` 这类表会受影响；本版用 `includeSystemTables`、`tablePattern` 也关不掉。
+> **说明**：`generate-doc` 只写 JDBC URL 里那个库的表，同一台服务器上别的库的表不会混进来。URL 里没有写库名时不限库，读到的是能看到的全部表（系统库、系统 schema 里的除外）。一张表都没有时打一条 WARNING，构建仍然成功。
 
 ## 支持的数据库
 
