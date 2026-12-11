@@ -146,6 +146,17 @@
         <artifactId>guava</artifactId>
         <version>32.0.1-jre</version>
       </dependency>
+      <!--
+        安全修复覆盖（2026-12，CVE-2026-70003）：插件自带的 SQL Server 驱动 mssql-jdbc 由 import 进来的
+        spring-boot-dependencies 受管为 12.10.2.jre11，13.6.0 之前的版本都受影响（CVSS 8.7），而 Boot 3.5 线
+        已经没有后续版本。显式受管条目升到修复版本；上游受管版本不低于它之后可以移除。
+        13.6.3.jre11 的编译期依赖全部是 optional，不会带进新的传递依赖。
+      -->
+      <dependency>
+        <groupId>com.microsoft.sqlserver</groupId>
+        <artifactId>mssql-jdbc</artifactId>
+        <version>13.6.3.jre11</version>
+      </dependency>
       <dependency>
         <groupId>io.github.gallop.fastddd</groupId>
         <artifactId>fastddd-bom</artifactId>
