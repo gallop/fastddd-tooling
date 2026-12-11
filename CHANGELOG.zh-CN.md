@@ -22,6 +22,9 @@
   1.0.8 的已知问题）。`generate-doc` 一张表都没写进文档时打一条 WARNING。
 - `generate-code` 读表时也不带库：指定的表不存在时，提示里的「该数据库共 N 张表」把同一台服务器上别的库的
   表也算进去；不带 `codegen.tables` 时，会给别的库的表生成代码。现在只处理 URL 里那个库的表。
+- `init-project` 生成的项目里没有业务表：`init-data.sql` 只有 RBAC 的 `sys_*` 表，README 的快速开始里也没有
+  建表这一步，用 `-Dinit.databaseType=h2` 生成后直接启动，调业务接口返回 500（`Table "T_PRODUCT" not found`）。
+  现在 `init-data.sql` 里有每个上下文一张示例业务表，H2 项目多一份 `schema.sql` 在启动时执行，README 多一步「建业务表」。
 
 ### 变更
 
@@ -31,6 +34,13 @@
   文档随之变化：只有连接所在库的表，`sys_` 这类前缀的业务表会出现在文档里。
 - `fastdoc.tablePattern` 的取值是 JDBC 通配符（`%` 任意多个字符，`_` 单个字符），逗号分隔多个模式，
   例如 `t_order%,sys_user`。
+- `init-project` 生成的 H2 项目多了 `schema.sql`，启动时自动建出示例业务表；`init-data.sql` 多了业务表的建表语句
+  （带 `IF NOT EXISTS`）。示例表只有 `id`、`name`、`status` 和审计列，是为了让生成的项目能直接跑通，要换成自己的表结构。
+
+### Security
+
+- 插件自带的 SQL Server 驱动 `mssql-jdbc` 从 12.10.2.jre11 升到 13.6.3.jre11，修掉 CVE-2026-70003（CVSS 8.7）。
+  这个版本原先由 Spring Boot 的 BOM 受管，现在由根 POM 显式受管。
 
 ## [1.0.8] - 2026-12-10
 
