@@ -57,6 +57,17 @@ ${msg.proj.readme.jwtSecretMissingError}
 ${msg.proj.readme.jwtSecretMissingHint}
 
 </#if>
+<#-- 业务表：开发环境连内存数据库时由 schema.sql 在启动时建出；否则先在数据库里执行 init-data.sql -->
+<#if (businessTables![])?has_content>
+### ${msg.proj.readme.createTables}
+
+<#assign businessTableList><#list businessTables as table>`${table}`<#if table?has_next>${msg.proj.readme.listSeparator}</#if></#list></#assign>
+<#if devDatabaseEmbedded!false>
+${msg.proj.readme.createTablesEmbedded}${businessTableList}${msg.proj.readme.listEnd}${msg.proj.readme.createTablesEmbeddedNote}
+<#else>
+${msg.proj.readme.createTablesRealDb}${businessTableList}${msg.proj.readme.listEnd}${msg.proj.readme.createTablesRealDbNote}
+</#if>
+</#if>
 ### ${msg.proj.readme.run}
 
 ```bash

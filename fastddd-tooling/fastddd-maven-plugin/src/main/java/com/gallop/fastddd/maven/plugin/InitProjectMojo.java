@@ -21,8 +21,10 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -148,6 +150,10 @@ public class InitProjectMojo extends AbstractMojo {
             getLog().info("编译项目:");
             getLog().info("  mvn compile");
             getLog().info("");
+            if (!((List<?>) ctx.getCustomProperty("businessTables")).isEmpty()) {
+                getLog().info("建业务表: 见 README.md 的「建业务表」一节");
+                getLog().info("");
+            }
             getLog().info("运行项目:");
             getLog().info("  mvn spring-boot:run");
             getLog().info("========================================");
@@ -209,6 +215,11 @@ public class InitProjectMojo extends AbstractMojo {
         // README 据此提示两个 SPI 都要实现后登录才可用；其他布局（已生成 RBAC/自定义实现）不带该标记
         ctx.addCustomProperty("securitySpiSkeleton",
             ctx.getModules() != null && ctx.getModules().contains("security"));
+
+        // 业务表：init.contexts 里每个上下文对应一张示例表（表名与 PO 的 @TableName 一致），写进 init-data.sql；
+        // 开发环境连的是内存数据库时，再生成一份 schema.sql 由 Spring Boot 启动时执行
+        ctx.addCustomProperty("businessTables", businessTableNames());
+        ctx.addCustomProperty("devDatabaseEmbedded", isDevDatabaseEmbedded());
         return ctx;
     }
 
@@ -320,6 +331,13 @@ public class InitProjectMojo extends AbstractMojo {
             writeFile(projectDir, "src/main/resources/init-data.sql",
                 renderer.renderProjectTemplate("init-data.sql.ftl", ctx));
 
+            // 开发环境连内存数据库 H2 时，Spring Boot 启动时自动执行 schema.sql：示例业务表随之建出
+            if (Boolean.TRUE.equals(ctx.getCustomProperty("devDatabaseEmbedded"))
+                    && !((List<?>) ctx.getCustomProperty("businessTables")).isEmpty()) {
+                writeFile(projectDir, "src/main/resources/schema.sql",
+                    renderer.renderProjectTemplate("schema.sql.ftl", ctx));
+            }
+
             // Security RBAC scaffold
             if (ctx.getModules().contains("security")) {
                 generateSecurityRbac(projectDir, renderer, ctx);
@@ -349,6 +367,34 @@ public class InitProjectMojo extends AbstractMojo {
             renderer.renderProjectTemplate("security/SimplePermissionService.java.ftl", ctx));
 
         getLog().info("Security SPI 骨架生成完成 (AppIdentityService + AppPermissionService，TODO 模式，完整 RBAC 请通过 Studio 生成)");
+    }
+
+    // ==================== Business tables ====================
+
+    /** 每个限界上下文对应的业务表名，顺序与 init.contexts 一致，重复的只留一个。 */
+    private List<String> businessTableNames() {
+        List<String> tableNames = new ArrayList<>();
+        if (contexts != null) {
+            for (String rawContextName : contexts.split(",")) {
+                if (!rawContextName.trim().isEmpty()) {
+                    String tableName = tableNameOf(rawContextName);
+                    if (!tableNames.contains(tableName)) {
+                        tableNames.add(tableName);
+                    }
+                }
+            }
+        }
+        return tableNames;
+    }
+
+    /** 上下文对应的业务表名：表名前缀 + 上下文名的小写下划线形式。 */
+    private String tableNameOf(String rawContextName) {
+        return tablePrefix + toSnakeCase(rawContextName.trim());
+    }
+
+    /** 开发环境（dev profile）连的是不是内存数据库：只有 databaseType=h2 时是，这时 Spring Boot 启动时会执行 schema.sql。 */
+    private boolean isDevDatabaseEmbedded() {
+        return DatabaseType.H2.name().equalsIgnoreCase(databaseType);
     }
 
     // ==================== File Utilities ====================
@@ -417,7 +463,7 @@ public class InitProjectMojo extends AbstractMojo {
         String contextNameCamel = baseCtx.toCamelCase(rawContextName);
         String contextNameSnake = toSnakeCase(rawContextName);
         String contextPackage = baseCtx.getPackageName() + "." + contextNameCamel;
-        String tableName = tablePrefix + contextNameSnake;
+        String tableName = tableNameOf(rawContextName);
 
         // Build fresh variable map: base vars + context overrides
         Map<String, Object> vars = new HashMap<>(baseCtx.toTemplateVariables());

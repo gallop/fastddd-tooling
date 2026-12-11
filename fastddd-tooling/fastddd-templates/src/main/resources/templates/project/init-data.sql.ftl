@@ -164,6 +164,26 @@ CREATE TABLE IF NOT EXISTS sys_menu (
     update_user VARCHAR(50)
 )${tableSuffix};
 
+<#if (businessTables![])?has_content>
+-- ============================================
+-- DDL: ${msg.proj.initDataSql.businessDdlTitle}
+-- ============================================
+-- ${msg.proj.initDataSql.businessDdlNote}
+<#list businessTables as table>
+CREATE TABLE IF NOT EXISTS ${table} (
+    id ${pkType},
+    name VARCHAR(100) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'created',
+    deleted ${deletedType},
+    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP<#if databaseType == "MYSQL"> ON UPDATE CURRENT_TIMESTAMP</#if>,
+    create_user VARCHAR(50),
+    update_user VARCHAR(50)
+)${tableSuffix};
+
+</#list>
+</#if>
+
 -- ============================================
 -- ${msg.proj.initDataSql.initDataSection}
 -- ============================================
