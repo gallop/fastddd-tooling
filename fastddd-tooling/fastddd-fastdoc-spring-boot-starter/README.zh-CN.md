@@ -89,7 +89,7 @@ Content-Type: application/json
         
         <!-- 可选配置 -->
         <includeSystemTables>false</includeSystemTables>
-        <tableNamePattern>user_*,order_*</tableNamePattern>
+        <tablePattern>user_%,order_%</tablePattern>
         <generateSeparateTableDocs>true</generateSeparateTableDocs>
     </configuration>
 </plugin>
@@ -147,8 +147,8 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
 | description | String | 否 | - | 文档描述 |
 | author | String | 否 | FastDoc | 文档作者 |
 | version | String | 否 | 1.0.0 | 文档版本 |
-| includeSystemTables | Boolean | 否 | false | 是否包含系统表 |
-| tableNamePattern | String | 否 | - | 表名过滤模式（逗号分隔，支持通配符） |
+| includeSystemTables | Boolean | 否 | false | 是否把系统库、系统 schema 里的表也写进文档（按表所在的库和 schema 判断，不看表名） |
+| tablePattern | String | 否 | - | 表名过滤模式：JDBC 通配符（`%` 任意多个字符，`_` 单个字符），逗号分隔 |
 | generateSeparateTableDocs | Boolean | 否 | false | 是否生成单独的表文档 |
 
 ### REST API 参数
@@ -156,8 +156,6 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
 #### 查询参数
 - `title`: 文档标题
 - `author`: 文档作者
-- `includeSystemTables`: 是否包含系统表（true/false）
-- `tablePattern`: 表名过滤模式
 
 #### 请求体参数（导出接口）
 ```json
@@ -168,8 +166,6 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
     "author": "文档作者",
     "description": "文档描述",
     "version": "文档版本",
-    "includeSystemTables": false,
-    "tableNamePattern": "表名过滤模式",
     "generateSeparateTableDocs": true
 }
 ```

@@ -72,13 +72,15 @@ public class FastDocMojo extends AbstractMojo {
     private String format;
 
     /**
-     * 是否包含系统表
+     * 是否把系统库、系统 schema 里的表（如 MySQL 的 mysql 库、PostgreSQL 的 pg_catalog）也写进文档。
+     * 系统表按表所在的库和 schema 判断，不看表名，sys_user 这类表照常生成。
      */
     @Parameter(property = "fastdoc.includeSystemTables", defaultValue = "false")
     private boolean includeSystemTables;
 
     /**
-     * 表名过滤模式（支持通配符）
+     * 只写表名匹配的表：JDBC 通配符（% 任意多个字符，_ 单个字符），逗号分隔多个模式，如 t_order%,sys_user。
+     * 不设置时写当前库的全部业务表。
      */
     @Parameter(property = "fastdoc.tablePattern")
     private String tablePattern;
@@ -133,6 +135,10 @@ public class FastDocMojo extends AbstractMojo {
             
             // 提取数据库元数据
             DatabaseDocMetadata databaseMetadata = fastDocService.extractDatabaseMetadata();
+
+            if (databaseMetadata.getTableCount() == 0) {
+                getLog().warn(noTableToDocumentMessage());
+            }
             
             getLog().info(String.format("数据库: %s, 表数量: %d, 总列数: %d", 
                 databaseMetadata.getDatabaseName(), 
@@ -178,9 +184,28 @@ public class FastDocMojo extends AbstractMojo {
         DataSource dataSource = new HikariDataSource(config);
         
         // 初始化服务
-        this.fastDocService = new FastDocService(dataSource);
+        this.fastDocService = new FastDocService(dataSource, includeSystemTables, tablePattern);
         this.templateService = new FastDocTemplateService();
         this.exportService = new FastDocExportService(fastDocService, templateService);
+
+        if (tablePattern != null && !tablePattern.isBlank()) {
+            getLog().info("表名过滤模式: " + tablePattern);
+        }
+    }
+
+    /**
+     * 一张表都没写进文档时的告警。以前这种情况只在末尾显示「表数量: 0」，构建照样成功。
+     */
+    private String noTableToDocumentMessage() {
+        StringBuilder message = new StringBuilder("没有可生成文档的表 (")
+                .append(JdbcUrls.describe(url)).append(")");
+        if (tablePattern != null && !tablePattern.isBlank()) {
+            message.append("：没有表名匹配 fastdoc.tablePattern=").append(tablePattern);
+        } else {
+            message.append("：这个库里没有业务表");
+        }
+        return message.append("。系统库、系统 schema 里的表默认不写进文档，需要时加 -Dfastdoc.includeSystemTables=true")
+                .toString();
     }
 
     /**

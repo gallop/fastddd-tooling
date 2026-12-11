@@ -23,9 +23,14 @@ import java.util.regex.Pattern;
 /**
  * 测试专用 JDBC 驱动：不连接任何数据库，经 {@link Proxy} 返回预置的 {@link DatabaseMetaData}。
  *
- * <p>让 {@code generate-code} 在单测里走完整的「连接 → 读表 → 生成」路径而无需真实数据库，
- * 且不引入任何新测试依赖。只实现 {@code DatabaseMetadataService} 用到的方法
- * （{@code getTables} / {@code getColumns} / {@code getPrimaryKeys} 及 {@link ResultSet} 的按列名取值）。</p>
+ * <p>让 {@code generate-code}、{@code generate-doc} 在单测里走完整的「连接 → 读表 → 生成」路径而无需真实数据库，
+ * 且不引入任何新测试依赖。只实现 {@code DatabaseMetadataService}、{@code FastDocService} 用到的方法
+ * （{@code getTables} / {@code getColumns} / {@code getPrimaryKeys} / {@code getIndexInfo} / {@code getImportedKeys}
+ * 及 {@link ResultSet} 的按列名取值）。</p>
+ *
+ * <p>每张预置表归属一个库（catalog，缺省 {@link #DEFAULT_CATALOG}）和一个 schema（缺省 null）。
+ * 读表方法按传入的 catalog / schema 参数过滤，传 null 表示不限，与真实驱动的约定一致；
+ * 连接的当前库由 {@link #connectsTo} 指定（缺省 {@link #DEFAULT_CATALOG}，JDBC URL 里没有库名时是 {@link #NO_DATABASE}）。</p>
  *
  * @author gallop
  * @since 1.0.8
@@ -38,12 +43,22 @@ public final class CannedMetadataDriver implements Driver {
     /** 测试里传给 Mojo 的 JDBC URL（不会发起任何网络连接）。 */
     public static final String URL = URL_PREFIX + "//127.0.0.1:1/canned_db";
 
+    /** 默认的当前库：预置表缺省归属它，{@code Connection#getCatalog()} 缺省返回它。 */
+    public static final String DEFAULT_CATALOG = "canned_db";
+
+    /**
+     * JDBC URL 里没有写库名。按 MySQL 驱动的约定，这时 {@code Connection#getCatalog()} 返回空串而不是 null，
+     * 读表方法带上这个空串去的库也一张表都读不到。
+     */
+    public static final String NO_DATABASE = "";
+
     /** 默认预置表：t_user、t_order（各含 id BIGINT 主键）。 */
     public static final String USER_TABLE = "t_user";
     public static final String ORDER_TABLE = "t_order";
 
     private static final CannedMetadataDriver INSTANCE = new CannedMetadataDriver();
     private static volatile List<CannedTable> served = defaultTables();
+    private static volatile String currentCatalog = DEFAULT_CATALOG;
 
     static {
         try {
@@ -71,9 +86,24 @@ public final class CannedMetadataDriver implements Driver {
         served = List.copyOf(tables);
     }
 
-    /** 恢复默认预置表。 */
+    /** 直接指定元数据里的表（可跨库、跨 schema；用完调 {@link #reset()}）。 */
+    public static void serve(CannedTable... tables) {
+        served = List.of(tables);
+    }
+
+    /**
+     * 指定连接的当前库，即 {@code Connection#getCatalog()} 的返回值。
+     *
+     * @param catalog 库名；JDBC URL 里没有库名时传 {@link #NO_DATABASE}（MySQL 驱动的约定）
+     */
+    public static void connectsTo(String catalog) {
+        currentCatalog = catalog;
+    }
+
+    /** 恢复默认预置表和默认当前库。 */
     public static void reset() {
         served = defaultTables();
+        currentCatalog = DEFAULT_CATALOG;
     }
 
     private static List<CannedTable> defaultTables() {
@@ -104,7 +134,7 @@ public final class CannedMetadataDriver implements Driver {
                 case "getMetaData":
                     return metadata(connectedUrl);
                 case "getCatalog":
-                    return "canned_db";
+                    return currentCatalog;
                 case "getSchema":
                     return null;
                 case "isClosed":
@@ -156,9 +186,10 @@ public final class CannedMetadataDriver implements Driver {
                 case "getTables": { // (catalog, schema, tableNamePattern, types[])
                     List<Map<String, Object>> rows = new ArrayList<>();
                     for (CannedTable table : snapshot) {
-                        if (matches((String) args[2], table.name())) {
-                            rows.add(row("TABLE_CAT", "canned_db", "TABLE_SCHEM", null, "TABLE_NAME", table.name(),
-                                    "TABLE_TYPE", "TABLE", "REMARKS", table.remark()));
+                        if (inScope(table, (String) args[0], (String) args[1])
+                                && matches((String) args[2], table.name())) {
+                            rows.add(row("TABLE_CAT", table.catalog(), "TABLE_SCHEM", table.schema(),
+                                    "TABLE_NAME", table.name(), "TABLE_TYPE", "TABLE", "REMARKS", table.remark()));
                         }
                     }
                     return resultSet(rows);
@@ -166,7 +197,8 @@ public final class CannedMetadataDriver implements Driver {
                 case "getColumns": { // (catalog, schema, tableNamePattern, columnNamePattern)
                     List<Map<String, Object>> rows = new ArrayList<>();
                     for (CannedTable table : snapshot) {
-                        if (!table.name().equals(args[2])) {
+                        if (!inScope(table, (String) args[0], (String) args[1])
+                                || !table.name().equals(args[2])) {
                             continue;
                         }
                         int ordinal = 1;
@@ -187,10 +219,14 @@ public final class CannedMetadataDriver implements Driver {
                     }
                     return resultSet(rows);
                 }
-                case "getPrimaryKeys": { // (catalog, schema, table)
+                case "getPrimaryKeys":    // (catalog, schema, table)
+                case "getIndexInfo":      // (catalog, schema, table, unique, approximate)：预置表没有索引
+                case "getImportedKeys": { // (catalog, schema, table)：预置表没有外键
                     List<Map<String, Object>> rows = new ArrayList<>();
                     for (CannedTable table : snapshot) {
-                        if (table.name().equals(args[2])) {
+                        if ("getPrimaryKeys".equals(method.getName())
+                                && inScope(table, (String) args[0], (String) args[1])
+                                && table.name().equals(args[2])) {
                             rows.add(row("TABLE_NAME", table.name(), "COLUMN_NAME", table.pkColumn(),
                                     "PK_NAME", "PRIMARY", "KEY_SEQ", 1));
                         }
@@ -217,6 +253,14 @@ public final class CannedMetadataDriver implements Driver {
 
     private static ResultSet resultSet(List<Map<String, Object>> rows) {
         return newProxy(ResultSet.class, new ResultSetHandler(rows));
+    }
+
+    /** catalog / schema 参数为 null 表示不限；schema 参数按 JDBC 约定是模式（支持 % 和 _）。 */
+    private static boolean inScope(CannedTable table, String catalog, String schema) {
+        if (catalog != null && !catalog.equalsIgnoreCase(table.catalog())) {
+            return false;
+        }
+        return schema == null || (table.schema() != null && matches(schema, table.schema()));
     }
 
     private static boolean matches(String pattern, String value) {
@@ -374,11 +418,22 @@ public final class CannedMetadataDriver implements Driver {
 
     // ==================== 预置数据模型 ====================
 
-    /** 预置表。 */
-    record CannedTable(String name, String remark, List<CannedColumn> columns, String pkColumn) {
+    /** 预置表：归属库 {@code catalog} 下的 schema {@code schema}（可为 null）。 */
+    record CannedTable(String catalog, String schema, String name, String remark, List<CannedColumn> columns,
+                       String pkColumn) {
+
+        /** 当前库（{@link CannedMetadataDriver#DEFAULT_CATALOG}）里的一张表。 */
+        CannedTable(String name, String remark, List<CannedColumn> columns, String pkColumn) {
+            this(DEFAULT_CATALOG, null, name, remark, columns, pkColumn);
+        }
 
         static CannedTable simple(String name) {
-            return new CannedTable(name, name, Arrays.asList(
+            return simple(DEFAULT_CATALOG, null, name);
+        }
+
+        /** 指定库、schema 里的一张简单表：id BIGINT 主键，外加一列 name VARCHAR。 */
+        static CannedTable simple(String catalog, String schema, String name) {
+            return new CannedTable(catalog, schema, name, name, Arrays.asList(
                     CannedColumn.of("id", Types.BIGINT, "BIGINT", 20, 0, false, "主键", "NO"),
                     CannedColumn.of("name", Types.VARCHAR, "VARCHAR", 64, 0, true, "名称", "NO")), "id");
         }

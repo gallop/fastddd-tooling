@@ -89,7 +89,7 @@ Add the FastDDD Maven plugin to your project's `pom.xml`:
         
         <!-- 可选配置 -->
         <includeSystemTables>false</includeSystemTables>
-        <tableNamePattern>user_*,order_*</tableNamePattern>
+        <tablePattern>user_%,order_%</tablePattern>
         <generateSeparateTableDocs>true</generateSeparateTableDocs>
     </configuration>
 </plugin>
@@ -147,8 +147,8 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
 | description | String | No | - | Document description |
 | author | String | No | FastDoc | Document author |
 | version | String | No | 1.0.0 | Document version |
-| includeSystemTables | Boolean | No | false | Whether to include system tables |
-| tableNamePattern | String | No | - | Table name filter pattern (comma-separated, wildcards supported) |
+| includeSystemTables | Boolean | No | false | Whether to also document tables kept in system databases and system schemas (recognised by location, not by table name) |
+| tablePattern | String | No | - | Table name filter: JDBC wildcards (`%` any number of characters, `_` one character), comma-separated |
 | generateSeparateTableDocs | Boolean | No | false | Whether to generate separate per-table documents |
 
 ### REST API Parameters
@@ -156,8 +156,6 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
 #### Query Parameters
 - `title`: Document title
 - `author`: Document author
-- `includeSystemTables`: Whether to include system tables (true/false)
-- `tablePattern`: Table name filter pattern
 
 #### Request Body Parameters (export endpoints)
 ```json
@@ -168,8 +166,6 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
     "author": "文档作者",
     "description": "文档描述",
     "version": "文档版本",
-    "includeSystemTables": false,
-    "tableNamePattern": "表名过滤模式",
     "generateSeparateTableDocs": true
 }
 ```

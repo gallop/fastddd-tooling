@@ -10,6 +10,28 @@
 
 ---
 
+## [未发布]
+
+### 修复
+
+- `generate-doc` 只写 JDBC URL 里那个库的表。读表时不带库，同一台 MySQL 服务器上别的库的表会被写进
+  这个库的文档，两个库里同名的表还会把列混在一起。
+- `generate-doc` 把名字以 `sys`、`system`、`user_`、`all_`、`dba_`、`mysql`、`pg_` 开头的表当成系统表跳过
+  （例如 `sys_user`），构建仍然成功。这是 1.0.8 的已知问题，现在系统表按所在的库和 schema 判断，不看表名。
+- `fastdoc.includeSystemTables`、`fastdoc.tablePattern` 两个参数声明了却没有地方读取，现在生效（同样是
+  1.0.8 的已知问题）。`generate-doc` 一张表都没写进文档时打一条 WARNING。
+- `generate-code` 读表时也不带库：指定的表不存在时，提示里的「该数据库共 N 张表」把同一台服务器上别的库的
+  表也算进去；不带 `codegen.tables` 时，会给别的库的表生成代码。现在只处理 URL 里那个库的表。
+
+### 变更
+
+- `generate-doc` 只写 URL 里那个库的表。以前靠它一次写出整台服务器上所有库的文档的，要按库分别执行。
+  URL 里没有写库名时不限库，仍然写出能看到的全部库的表（系统库、系统 schema 里的除外）。
+- fastdoc Web starter（`fastddd-fastdoc-spring-boot-starter`）和 `generate-doc` 读表的方式相同，接口返回的
+  文档随之变化：只有连接所在库的表，`sys_` 这类前缀的业务表会出现在文档里。
+- `fastdoc.tablePattern` 的取值是 JDBC 通配符（`%` 任意多个字符，`_` 单个字符），逗号分隔多个模式，
+  例如 `t_order%,sys_user`。
+
 ## [1.0.8] - 2026-12-10
 
 2026-12-10 发布 Maven Central（git 锚=tag `v1.0.8`），配套 Framework 1.1.4。发布链：GitHub Actions
