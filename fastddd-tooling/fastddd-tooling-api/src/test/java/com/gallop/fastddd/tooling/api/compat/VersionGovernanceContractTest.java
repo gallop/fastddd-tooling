@@ -85,6 +85,22 @@ class VersionGovernanceContractTest {
     }
 
     /**
+     * SQL Server 驱动的安全修复版本（2026-12，CVE-2026-70003，CVSS 8.7）。插件自带的 mssql-jdbc 原先跟随
+     * spring-boot-dependencies 受管的 12.10.2.jre11，13.6.0 之前的版本都受影响，而 Boot 3.5 线已经没有后续版本。
+     * 根 POM 用显式受管条目升到修复版本；条目被删掉时会退回 Boot 受管的受影响版本，这里失败。
+     * 上游受管版本不低于这个版本后可以移除条目和这条断言。
+     */
+    @Test
+    void toolingRootManagesTheFixedVersionOfTheSqlServerDriver() throws Exception {
+        File rootPom = findRootPom();
+        Element dependencyManagement = firstChild(parse(rootPom).getDocumentElement(), "dependencyManagement");
+
+        assertThat(managedVersion(dependencyManagement, "com.microsoft.sqlserver", "mssql-jdbc"))
+                .as("mssql-jdbc 13.6.0 之前的版本受 CVE-2026-70003 影响")
+                .isEqualTo("13.6.3.jre11");
+    }
+
+    /**
      * 合成验证模式标志（{@code -Dfastddd.matrix.syntheticValidation=true}）。
      *
      * <p>仅供隔离验证链使用合成差异化版本（如 9.9.x-axis-SNAPSHOT）暴露版本耦合缺陷：

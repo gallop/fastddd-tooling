@@ -114,7 +114,7 @@
 | `org.springframework:spring-webmvc` | 6.2.19 | Apache-2.0 |
 | `org.webjars:swagger-ui` | 5.32.2 | Apache-2.0 |
 | `org.yaml:snakeyaml` | 2.4 | Apache-2.0 |
-| `com.microsoft.sqlserver:mssql-jdbc` | 12.10.2.jre11 | MIT |
+| `com.microsoft.sqlserver:mssql-jdbc` | 13.6.3.jre11 | MIT |
 | `org.checkerframework:checker-qual` | 3.12.0 | MIT |
 | `org.projectlombok:lombok` | 1.18.46 | MIT |
 | `org.slf4j:jul-to-slf4j` | 2.0.18 | MIT |

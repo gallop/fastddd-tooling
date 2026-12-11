@@ -18,10 +18,32 @@ import java.util.*;
 @Slf4j
 public class FastDocService {
 
+    /** 连接所在的库之外、用来存放系统对象的库（小写）：MySQL 的系统库。 */
+    private static final Set<String> SYSTEM_CATALOGS = Set.of(
+            "information_schema", "mysql", "performance_schema", "sys");
+
+    /** 连接所在的 schema 之外、用来存放系统对象的 schema（小写）。PostgreSQL 的系统 schema 都以 pg_ 开头，另按前缀判断。 */
+    private static final Set<String> SYSTEM_SCHEMAS = Set.of(
+            "information_schema", "sys", "system", "pg_catalog", "ctxsys", "mdsys", "xdb", "wmsys", "outln", "audsys");
+
     private final DataSource dataSource;
+    private final boolean includeSystemTables;
+    private final List<String> tablePatterns;
 
     public FastDocService(DataSource dataSource) {
+        this(dataSource, false, null);
+    }
+
+    /**
+     * @param dataSource          数据源
+     * @param includeSystemTables 是否把系统库、系统 schema 里的表也写进文档
+     * @param tablePattern        只写表名匹配的表：JDBC 通配符（% 任意多个字符，_ 单个字符），逗号分隔多个模式；
+     *                            null 或空白表示全部表
+     */
+    public FastDocService(DataSource dataSource, boolean includeSystemTables, String tablePattern) {
         this.dataSource = dataSource;
+        this.includeSystemTables = includeSystemTables;
+        this.tablePatterns = splitTablePatterns(tablePattern);
     }
     private final Map<Integer, String> jdbcTypeToJavaType = new HashMap<>();
     private final Map<Integer, String> jdbcTypeToSqlType = new HashMap<>();
@@ -98,6 +120,10 @@ public class FastDocService {
         try (Connection connection = dataSource.getConnection()) {
             DatabaseMetaData metaData = connection.getMetaData();
 
+            // 连接所在的库：MySQL、SQL Server 的 catalog，PostgreSQL 的 database；Oracle 和 URL 里没有库名时为 null
+            String catalog = catalogOf(connection);
+            String schema = connection.getSchema();
+
             DatabaseDocMetadata databaseDoc = new DatabaseDocMetadata();
 
             // 设置数据库基本信息
@@ -110,8 +136,8 @@ public class FastDocService {
             databaseDoc.setUserName(metaData.getUserName());
             databaseDoc.setGenerateTime(new java.util.Date());
 
-            // 获取所有表的元数据
-            List<TableDocMetadata> tables = extractTablesMetadata(metaData);
+            // 获取当前库所有表的元数据
+            List<TableDocMetadata> tables = extractTablesMetadata(metaData, catalog, schema);
             databaseDoc.setTables(tables);
 
             log.info("数据库文档元数据提取完成，共提取{}张表", tables.size());
@@ -135,7 +161,8 @@ public class FastDocService {
         try (Connection connection = dataSource.getConnection()) {
             DatabaseMetaData metaData = connection.getMetaData();
 
-            TableDocMetadata table = extractSingleTableMetadata(metaData, tableName);
+            // 只在连接所在的库里找：不带库去读，别的库里的同名表会被当成这张表
+            TableDocMetadata table = extractSingleTableMetadata(metaData, catalogOf(connection), null, tableName);
             if (table != null) {
                 log.info("表[{}]文档元数据提取完成", tableName);
             } else {
@@ -151,46 +178,60 @@ public class FastDocService {
     }
 
     /**
-     * 提取所有表的元数据
+     * 提取当前库所有表的元数据
+     *
+     * <p>读表时带上连接所在的库（catalog）：不带库去读，MySQL、SQL Server 驱动会把同一台服务器上
+     * 其他库的表一并返回。系统库、系统 schema 里的表默认跳过，只看表所在的库和 schema，不看表名。</p>
      *
      * @param metaData 数据库元数据
+     * @param catalog  连接所在的库
+     * @param schema   连接所在的 schema
      * @return 表元数据列表
      * @throws SQLException SQL异常
      */
-    private List<TableDocMetadata> extractTablesMetadata(DatabaseMetaData metaData) throws SQLException {
-        List<TableDocMetadata> tables = new ArrayList<>();
+    private List<TableDocMetadata> extractTablesMetadata(DatabaseMetaData metaData, String catalog, String schema)
+            throws SQLException {
+        // 同一张表可能被多个表名模式命中，按「库 + schema + 表名」去重
+        Map<String, TableDocMetadata> tables = new LinkedHashMap<>();
 
-        // 获取所有表
-        try (ResultSet rs = metaData.getTables(null, null, "%", new String[]{"TABLE"})) {
-            while (rs.next()) {
-                String tableName = rs.getString("TABLE_NAME");
+        for (String tablePattern : tablePatterns) {
+            try (ResultSet rs = metaData.getTables(catalog, null, tablePattern, new String[]{"TABLE"})) {
+                while (rs.next()) {
+                    String tableCatalog = rs.getString("TABLE_CAT");
+                    String tableSchema = rs.getString("TABLE_SCHEM");
+                    String tableName = rs.getString("TABLE_NAME");
+                    String key = tableCatalog + "/" + tableSchema + "/" + tableName;
 
-                // 跳过系统表
-                if (isSystemTable(tableName)) {
-                    continue;
-                }
+                    if (tables.containsKey(key)
+                            || (!includeSystemTables && isSystemTable(tableCatalog, tableSchema, catalog, schema))) {
+                        continue;
+                    }
 
-                TableDocMetadata table = extractSingleTableMetadata(metaData, tableName);
-                if (table != null) {
-                    tables.add(table);
+                    TableDocMetadata table = extractSingleTableMetadata(metaData, tableCatalog, tableSchema, tableName);
+                    if (table != null) {
+                        tables.put(key, table);
+                    }
                 }
             }
         }
 
-        return tables;
+        return new ArrayList<>(tables.values());
     }
 
     /**
      * 提取单个表的元数据
      *
      * @param metaData  数据库元数据
+     * @param catalog   表所在的库；null 表示不限
+     * @param schema    表所在的 schema；null 表示不限
      * @param tableName 表名
      * @return 表元数据
      * @throws SQLException SQL异常
      */
-    private TableDocMetadata extractSingleTableMetadata(DatabaseMetaData metaData, String tableName) throws SQLException {
+    private TableDocMetadata extractSingleTableMetadata(DatabaseMetaData metaData, String catalog, String schema,
+                                                        String tableName) throws SQLException {
         // 获取表基本信息
-        try (ResultSet rs = metaData.getTables(null, null, tableName, new String[]{"TABLE"})) {
+        try (ResultSet rs = metaData.getTables(catalog, schema, tableName, new String[]{"TABLE"})) {
             if (rs.next()) {
                 TableDocMetadata table = new TableDocMetadata();
                 table.setTableName(rs.getString("TABLE_NAME"));
@@ -198,16 +239,16 @@ public class FastDocService {
                 table.setTableType(rs.getString("TABLE_TYPE"));
 
                 // 获取列信息
-                extractColumnsMetadata(metaData, table);
+                extractColumnsMetadata(metaData, catalog, schema, table);
 
                 // 获取主键信息
-                extractPrimaryKeysMetadata(metaData, table);
+                extractPrimaryKeysMetadata(metaData, catalog, schema, table);
 
                 // 获取索引信息
-                extractIndexesMetadata(metaData, table);
+                extractIndexesMetadata(metaData, catalog, schema, table);
 
                 // 获取外键信息
-                extractForeignKeysMetadata(metaData, table);
+                extractForeignKeysMetadata(metaData, catalog, schema, table);
 
                 return table;
             }
@@ -220,11 +261,14 @@ public class FastDocService {
      * 提取列元数据
      *
      * @param metaData 数据库元数据
+     * @param catalog  表所在的库；null 表示不限
+     * @param schema   表所在的 schema；null 表示不限
      * @param table    表元数据
      * @throws SQLException SQL异常
      */
-    private void extractColumnsMetadata(DatabaseMetaData metaData, TableDocMetadata table) throws SQLException {
-        try (ResultSet rs = metaData.getColumns(null, null, table.getTableName(), "%")) {
+    private void extractColumnsMetadata(DatabaseMetaData metaData, String catalog, String schema,
+                                        TableDocMetadata table) throws SQLException {
+        try (ResultSet rs = metaData.getColumns(catalog, schema, table.getTableName(), "%")) {
             while (rs.next()) {
                 TableDocMetadata.ColumnDocMetadata column = new TableDocMetadata.ColumnDocMetadata();
 
@@ -259,11 +303,14 @@ public class FastDocService {
      * 提取主键元数据
      *
      * @param metaData 数据库元数据
+     * @param catalog  表所在的库；null 表示不限
+     * @param schema   表所在的 schema；null 表示不限
      * @param table    表元数据
      * @throws SQLException SQL异常
      */
-    private void extractPrimaryKeysMetadata(DatabaseMetaData metaData, TableDocMetadata table) throws SQLException {
-        try (ResultSet rs = metaData.getPrimaryKeys(null, null, table.getTableName())) {
+    private void extractPrimaryKeysMetadata(DatabaseMetaData metaData, String catalog, String schema,
+                                            TableDocMetadata table) throws SQLException {
+        try (ResultSet rs = metaData.getPrimaryKeys(catalog, schema, table.getTableName())) {
             while (rs.next()) {
                 String columnName = rs.getString("COLUMN_NAME");
                 String pkName = rs.getString("PK_NAME");
@@ -287,11 +334,14 @@ public class FastDocService {
      * 提取索引元数据
      *
      * @param metaData 数据库元数据
+     * @param catalog  表所在的库；null 表示不限
+     * @param schema   表所在的 schema；null 表示不限
      * @param table    表元数据
      * @throws SQLException SQL异常
      */
-    private void extractIndexesMetadata(DatabaseMetaData metaData, TableDocMetadata table) throws SQLException {
-        try (ResultSet rs = metaData.getIndexInfo(null, null, table.getTableName(), false, false)) {
+    private void extractIndexesMetadata(DatabaseMetaData metaData, String catalog, String schema,
+                                        TableDocMetadata table) throws SQLException {
+        try (ResultSet rs = metaData.getIndexInfo(catalog, schema, table.getTableName(), false, false)) {
             Map<String, TableDocMetadata.IndexDocMetadata> indexMap = new HashMap<>();
 
             while (rs.next()) {
@@ -328,11 +378,14 @@ public class FastDocService {
      * 提取外键元数据
      *
      * @param metaData 数据库元数据
+     * @param catalog  表所在的库；null 表示不限
+     * @param schema   表所在的 schema；null 表示不限
      * @param table    表元数据
      * @throws SQLException SQL异常
      */
-    private void extractForeignKeysMetadata(DatabaseMetaData metaData, TableDocMetadata table) throws SQLException {
-        try (ResultSet rs = metaData.getImportedKeys(null, null, table.getTableName())) {
+    private void extractForeignKeysMetadata(DatabaseMetaData metaData, String catalog, String schema,
+                                            TableDocMetadata table) throws SQLException {
+        try (ResultSet rs = metaData.getImportedKeys(catalog, schema, table.getTableName())) {
             while (rs.next()) {
                 TableDocMetadata.ForeignKeyDocMetadata foreignKey = new TableDocMetadata.ForeignKeyDocMetadata();
 
@@ -349,47 +402,61 @@ public class FastDocService {
     }
 
     /**
-     * 判断是否为系统表
+     * 把逗号分隔的表名模式拆开；没有给出任何模式时返回只含 % 的列表（全部表）
+     */
+    private static List<String> splitTablePatterns(String tablePattern) {
+        if (tablePattern == null || tablePattern.isBlank()) {
+            return List.of("%");
+        }
+        List<String> patterns = new ArrayList<>();
+        for (String item : tablePattern.split(",")) {
+            String pattern = item.trim();
+            if (!pattern.isEmpty() && !patterns.contains(pattern)) {
+                patterns.add(pattern);
+            }
+        }
+        return patterns.isEmpty() ? List.of("%") : List.copyOf(patterns);
+    }
+
+    /**
+     * 判断一张表是不是系统表：只看它所在的库和 schema，不看表名。
      *
-     * @param tableName 表名
+     * <p>业务表的表名同样可能以 sys、user_ 这类前缀开头，按表名前缀判断会把 sys_user 这样的表漏掉。
+     * MySQL 的系统表在 mysql 等系统库里，PostgreSQL、SQL Server 的在 pg_catalog、sys 等 schema 里，
+     * 看所在位置才准。连接本身所在的库和 schema 不算系统库：连上去就是为了给它写文档。</p>
+     *
+     * @param tableCatalog   表所在的库
+     * @param tableSchema    表所在的 schema
+     * @param currentCatalog 连接所在的库
+     * @param currentSchema  连接所在的 schema
      * @return 是否为系统表
      */
-    private boolean isSystemTable(String tableName) {
-        if (tableName == null) {
+    private static boolean isSystemTable(String tableCatalog, String tableSchema,
+                                         String currentCatalog, String currentSchema) {
+        if (!isSame(tableCatalog, currentCatalog)
+                && tableCatalog != null && SYSTEM_CATALOGS.contains(tableCatalog.toLowerCase(Locale.ROOT))) {
             return true;
         }
+        return !isSame(tableSchema, currentSchema) && tableSchema != null && isSystemSchema(tableSchema);
+    }
 
-        String lowerTableName = tableName.toLowerCase();
+    private static boolean isSystemSchema(String schema) {
+        String lower = schema.toLowerCase(Locale.ROOT);
+        return lower.startsWith("pg_") || SYSTEM_SCHEMAS.contains(lower);
+    }
 
-        // MySQL系统表
-        if (lowerTableName.startsWith("information_schema") ||
-            lowerTableName.startsWith("performance_schema") ||
-            lowerTableName.startsWith("mysql") ||
-            lowerTableName.startsWith("sys")) {
-            return true;
-        }
+    private static boolean isSame(String one, String other) {
+        return one == null ? other == null : one.equalsIgnoreCase(other);
+    }
 
-        // PostgreSQL系统表
-        if (lowerTableName.startsWith("pg_") ||
-            lowerTableName.startsWith("information_schema")) {
-            return true;
-        }
-
-        // Oracle系统表
-        if (lowerTableName.startsWith("sys") ||
-            lowerTableName.startsWith("system") ||
-            lowerTableName.startsWith("dba_") ||
-            lowerTableName.startsWith("all_") ||
-            lowerTableName.startsWith("user_")) {
-            return true;
-        }
-
-        // SQL Server系统表
-        if (lowerTableName.startsWith("sys") ||
-            lowerTableName.startsWith("information_schema")) {
-            return true;
-        }
-
-        return false;
+    /**
+     * 读表时使用的库：连接的当前库。
+     *
+     * <p>JDBC URL 里没有写库名时，MySQL 驱动的 {@code getCatalog()} 返回空串，Oracle 驱动返回 null。
+     * 这两种情况都不限库，所以空串按 null 处理；带着空串去读，一张表都读不到。</p>
+     */
+    private static String catalogOf(Connection connection) throws SQLException {
+        String catalog = connection.getCatalog();
+        return catalog == null || catalog.isBlank() ? null : catalog;
     }
 }

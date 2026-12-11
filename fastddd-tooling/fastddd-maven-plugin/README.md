@@ -67,7 +67,7 @@ mvn fastddd:generate-doc \
 |------|------|--------|
 | `codegen.driverClassName` | Database driver class name. Optional: when it is not set, the driver is detected from the JDBC URL (see *Supported Databases* below) | Detected from the URL |
 | `codegen.outputDir` | Output directory | `target/generated-sources/fastddd` |
-| `codegen.tables` | Real table names to generate (comma-separated). `tablePrefix` is **not** prepended to them | All tables |
+| `codegen.tables` | Real table names to generate (comma-separated). `tablePrefix` is **not** prepended to them | All tables of the connected database; every table the connection can see when the URL names no database |
 | `codegen.tablePrefix` | Prefix stripped from the table name when the generated class names are derived; it does not extend `tables` | None |
 | `codegen.generateEntity` | Whether to generate entity classes | `true` |
 | `codegen.generateRepository` | Whether to generate Repository interfaces | `true` |
@@ -105,8 +105,8 @@ mvn fastddd:generate-doc \
 | `fastdoc.driverClassName` | Database driver class name. Optional: when it is not set, the driver is detected from the JDBC URL | Detected from the URL |
 | `fastdoc.outputDir` | Output directory | `target/fastdoc` |
 | `fastdoc.format` | Output format | `both` |
-| `fastdoc.includeSystemTables` | No effect in this version (see the known issue under generate-doc) | `false` |
-| `fastdoc.tablePattern` | No effect in this version | None |
+| `fastdoc.includeSystemTables` | Whether to also document tables kept in system databases and system schemas (such as the `mysql` database on MySQL, `pg_catalog` on PostgreSQL). A system table is recognised by where it lives, not by its name, so tables such as `sys_user` are documented | `false` |
+| `fastdoc.tablePattern` | Document only the tables whose names match: JDBC wildcards (`%` any number of characters, `_` one character), several patterns separated by commas, for example `t_order%,sys_user`. When it is not set, every business table of the connected database is documented | None |
 | `fastdoc.generateSeparateTableDocs` | Whether to generate separate per-table documents | `true` |
 | `fastdoc.title` | Document title | Project name + " 数据库文档" |
 | `fastdoc.description` | Document description | None |
@@ -196,7 +196,7 @@ mvn fastddd:generate-doc \
   -Dfastdoc.author=gallop
 ```
 
-> **Known issue**: `generate-doc` leaves out every table whose name starts with `sys`, `system`, `user_`, `all_`, `dba_`, `mysql` or `pg_`, because it treats them as system tables, and the build still succeeds. Tables such as `sys_user` are affected; `includeSystemTables` and `tablePattern` cannot switch it off in this version.
+> **Note**: `generate-doc` documents the tables of the database named in the JDBC URL only; tables of other databases on the same server are left out. When the URL names no database, every table the connection can see is read, except those kept in system databases and system schemas. It prints one WARNING when there is no table to document, and the build still succeeds.
 
 ## Supported Databases
 
