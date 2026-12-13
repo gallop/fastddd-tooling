@@ -83,11 +83,11 @@ shop/
 |---|---|---|
 | `init.modelType` | `ANEMIC` | 领域模型类型：`ANEMIC`（PO + Service + Controller）或 `RICH`（DDD 四层，复杂业务推荐） |
 | `init.databaseType` | `mysql` | 数据库类型：`mysql` / `postgresql` / `h2` |
-| `init.contexts` | （无） | 逗号分隔的限界上下文名，仅 `snake_case`（仅 RICH 模式生效）；按上下文生成四层脚手架 |
+| `init.contexts` | （无） | 逗号分隔的限界上下文名，仅 `snake_case`（仅 RICH 模式生效）；按上下文生成四层脚手架。启动类按 `init.artifactId` 取名，不能与上下文生成的任何类同名，否则构建失败 |
 | `init.enableSecurity` | `false` | 生成 Security SPI 骨架（`AppIdentityService`） |
 | `init.enableEvent` | `false` | 启用事件模块依赖 + 聚合根事件发布代码 |
 | `init.enableCache` / `init.enableSearch` / `init.enableMonitor` | `false` | 可选能力模块 |
-| `init.idStrategy` | `ASSIGN_ID` | 渲染进生成项目的 MyBatis-Plus 主键策略 |
+| `init.idStrategy` | `ASSIGN_ID` | 渲染进生成项目的 MyBatis-Plus 主键策略：`AUTO`、`ASSIGN_ID`、`INPUT`、`NONE`（不区分大小写），其余值构建失败 |
 | `init.tablePrefix` | `t_` | 生成的 `@TableName` 表前缀 |
 | `init.language` | `zh` | 脚手架文案语言：`zh`（中文）或 `en`（英文）。覆盖 javadoc/注释、README、校验消息、日志消息、Swagger 注解值、application.yml/Dockerfile 注释、Vue 登录页 UI 文案及 `init-data.sql` 种子数据（角色/菜单/权限显示名）；不影响代码结构 |
 

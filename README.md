@@ -83,11 +83,11 @@ Key parameters:
 |---|---|---|
 | `init.modelType` | `ANEMIC` | Domain model type: `ANEMIC` (PO + Service + Controller) or `RICH` (four-layer DDD, recommended for complex domains) |
 | `init.databaseType` | `mysql` | Database type: `mysql` / `postgresql` / `h2` |
-| `init.contexts` | (none) | Comma-separated bounded-context names, `snake_case` only (RICH mode only); generates the four-layer scaffolding per context |
+| `init.contexts` | (none) | Comma-separated bounded-context names, `snake_case` only (RICH mode only); generates the four-layer scaffolding per context. The startup class takes its name from `init.artifactId` and must not have the same name as any class a context generates, otherwise the build fails |
 | `init.enableSecurity` | `false` | Generate the Security SPI skeleton (`AppIdentityService`) |
 | `init.enableEvent` | `false` | Enable the event module dependency + aggregate-root event publishing |
 | `init.enableCache` / `init.enableSearch` / `init.enableMonitor` | `false` | Optional capability modules |
-| `init.idStrategy` | `ASSIGN_ID` | MyBatis-Plus primary-key strategy rendered into the generated project |
+| `init.idStrategy` | `ASSIGN_ID` | MyBatis-Plus primary-key strategy rendered into the generated project: `AUTO`, `ASSIGN_ID`, `INPUT` or `NONE` (case-insensitive); any other value fails the build |
 | `init.tablePrefix` | `t_` | Prefix for generated `@TableName` values |
 | `init.language` | `zh` | Language of the generated scaffold copy: `zh` / `en`. Covers javadoc/comments, README, validation messages, log messages, Swagger annotation values, application.yml/Dockerfile comments, Vue login-page UI copy, and `init-data.sql` seed data (role/menu/permission display names); code structure is unaffected |
 
