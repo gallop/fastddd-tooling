@@ -14,6 +14,18 @@
 
 ### 修复
 
+- `generate-doc` 在 SQL Server 上一律失败，构建报
+  `FastDoc文档生成失败: 提取数据库文档元数据失败: The result set is closed.`
+  （中文系统上是「结果集已关闭。」）。原因是边遍历表清单边提取单表，提取单表时还要再读一次表清单，
+  SQL Server 驱动复用了那条语句，外层的表清单结果集被关掉。现在先把表清单读完，再逐表提取。
+- `generate-code` 在 SQL Server 上会给系统表生成代码。每个用户库都自带 `sys` schema 里的系统表
+  （`trace_xe_action_map`、`trace_xe_event_map`），不带 `codegen.tables` 时它们各生成一套
+  `TraceXeActionMap…` 文件，表不存在时的提示也把它们算进「该数据库共 N 张表」。现在
+  `generate-doc`、`generate-code` 按同一条规则判断系统表，`sys` schema 里的表是系统表；
+  `-Dcodegen.tables=` 里点名的表照常生成。
+- SQL Server 的 URL 没有写 `databaseName` 时，连接落在系统库 `master` 里。`master`、`model`、`msdb`、
+  `tempdb` 里的表现在按系统表处理；两个 goal 一张业务表都读不到、URL 又没写 `databaseName` 时，
+  WARNING 里提示加上 `databaseName=<库名>`。别的数据库里叫 `master` 的库不受影响。
 - `init-project` 在启动类会与某个上下文生成的类同名时，生成之前就让构建失败。用
   `-Dinit.artifactId=return-request-service -Dinit.contexts=return_request` 生成的项目以前能生成、能编译，启动时才报
   `ConflictingBeanDefinitionException`：启动类和上下文的 `ReturnRequestService` 成了两个同名的 Bean。校验覆盖上下文生成的
