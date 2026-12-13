@@ -96,7 +96,8 @@ class ArchetypeVersionDecouplingContractTest {
 
     /**
      * 安全修复覆盖（2026-12，依据 OWASP Dependency-Check）：原型 POM 同样以 spring-boot-starter-parent 为
-     * parent，Commons Lang 的修复版本和 {@code tomcat.version} 一样要走 Boot 官方版本属性。
+     * parent、没有 import fastddd-bom，Commons Lang、Tomcat、Jackson、Log4j2 的修复版本都要走 Boot 的版本属性，
+     * 版本与 fastddd-bom 一致。
      */
     @Test
     void archetypePomDeclaresSecurityFixVersionsOfBootManagedLibraries() throws Exception {
@@ -105,6 +106,10 @@ class ArchetypeVersionDecouplingContractTest {
         assertTrue(pom.contains("<tomcat.version>10.1.59</tomcat.version>"), "原型 POM 须声明 tomcat.version");
         assertTrue(pom.contains("<commons-lang3.version>3.18.0</commons-lang3.version>"),
                 "原型 POM 须声明 commons-lang3.version");
+        assertTrue(pom.contains("<jackson-bom.version>2.21.5</jackson-bom.version>"), "原型 POM 须声明 jackson-bom.version");
+        assertTrue(pom.contains("<log4j2.version>2.25.5</log4j2.version>"), "原型 POM 须声明 log4j2.version");
+        // 历史注释说这些版本由 import 的 fastddd-bom 带上来，而原型 POM 没有 import 任何 BOM
+        assertFalse(pom.contains("由 import 的 fastddd-bom"), "原型 POM 的注释不得再说版本由 import 的 fastddd-bom 带上来");
     }
 
     // ==================== 定位/解析辅助 ====================
