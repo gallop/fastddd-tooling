@@ -22,6 +22,12 @@ public class FastDocService {
     private static final Set<String> SYSTEM_CATALOGS = Set.of(
             "information_schema", "mysql", "performance_schema", "sys");
 
+    /**
+     * SQL Server 的系统库（小写）。不带 {@code databaseName} 连上去时连接就落在 {@code master} 里，
+     * 所以这几个库即使是连接所在的库也算系统库。别的数据库里叫 master、model 的是普通库，按产品名区分。
+     */
+    private static final Set<String> SQL_SERVER_SYSTEM_DATABASES = Set.of("master", "model", "msdb", "tempdb");
+
     /** 连接所在的 schema 之外、用来存放系统对象的 schema（小写）。PostgreSQL 的系统 schema 都以 pg_ 开头，另按前缀判断。 */
     private static final Set<String> SYSTEM_SCHEMAS = Set.of(
             "information_schema", "sys", "system", "pg_catalog", "ctxsys", "mdsys", "xdb", "wmsys", "outln", "audsys");
@@ -194,28 +200,39 @@ public class FastDocService {
         // 同一张表可能被多个表名模式命中，按「库 + schema + 表名」去重
         Map<String, TableDocMetadata> tables = new LinkedHashMap<>();
 
+        String databaseProductName = metaData.getDatabaseProductName();
         for (String tablePattern : tablePatterns) {
+            // 先把表清单读完，再逐表提取。提取单表时要再读一次表清单（extractSingleTableMetadata），
+            // SQL Server 驱动复用读表清单的语句，边遍历边提取会在下一次 next() 报「结果集已关闭」
+            List<TableRef> found = new ArrayList<>();
             try (ResultSet rs = metaData.getTables(catalog, null, tablePattern, new String[]{"TABLE"})) {
                 while (rs.next()) {
-                    String tableCatalog = rs.getString("TABLE_CAT");
-                    String tableSchema = rs.getString("TABLE_SCHEM");
-                    String tableName = rs.getString("TABLE_NAME");
-                    String key = tableCatalog + "/" + tableSchema + "/" + tableName;
+                    found.add(new TableRef(rs.getString("TABLE_CAT"), rs.getString("TABLE_SCHEM"),
+                            rs.getString("TABLE_NAME")));
+                }
+            }
 
-                    if (tables.containsKey(key)
-                            || (!includeSystemTables && isSystemTable(tableCatalog, tableSchema, catalog, schema))) {
-                        continue;
-                    }
+            for (TableRef ref : found) {
+                String key = ref.catalog() + "/" + ref.schema() + "/" + ref.name();
 
-                    TableDocMetadata table = extractSingleTableMetadata(metaData, tableCatalog, tableSchema, tableName);
-                    if (table != null) {
-                        tables.put(key, table);
-                    }
+                if (tables.containsKey(key)
+                        || (!includeSystemTables
+                                && isSystemTable(ref.catalog(), ref.schema(), catalog, schema, databaseProductName))) {
+                    continue;
+                }
+
+                TableDocMetadata table = extractSingleTableMetadata(metaData, ref.catalog(), ref.schema(), ref.name());
+                if (table != null) {
+                    tables.put(key, table);
                 }
             }
         }
 
         return new ArrayList<>(tables.values());
+    }
+
+    /** 表清单里的一行：表所在的库、schema 和表名。 */
+    private record TableRef(String catalog, String schema, String name) {
     }
 
     /**
@@ -422,22 +439,38 @@ public class FastDocService {
      * 判断一张表是不是系统表：只看它所在的库和 schema，不看表名。
      *
      * <p>业务表的表名同样可能以 sys、user_ 这类前缀开头，按表名前缀判断会把 sys_user 这样的表漏掉。
-     * MySQL 的系统表在 mysql 等系统库里，PostgreSQL、SQL Server 的在 pg_catalog、sys 等 schema 里，
-     * 看所在位置才准。连接本身所在的库和 schema 不算系统库：连上去就是为了给它写文档。</p>
+     * MySQL 的系统表在 mysql 等系统库里，PostgreSQL、SQL Server 的在 pg_catalog、sys 等 schema 里
+     * （SQL Server 的每个用户库都自带 sys schema 里的系统表），看所在位置才准。连接本身所在的库和 schema
+     * 不算系统库：连上去就是为了给它写文档。例外是 SQL Server 的系统库：URL 里不写 databaseName 时，
+     * 连接落在 master 里，那里只有系统表。</p>
      *
-     * @param tableCatalog   表所在的库
-     * @param tableSchema    表所在的 schema
-     * @param currentCatalog 连接所在的库
-     * @param currentSchema  连接所在的 schema
+     * <p>{@code generate-code}（{@code DatabaseMetadataService}）用的是同一条规则；两个模块之间没有依赖，
+     * 各留一份，改这里时也要改那里。</p>
+     *
+     * @param tableCatalog        表所在的库
+     * @param tableSchema         表所在的 schema
+     * @param currentCatalog      连接所在的库
+     * @param currentSchema       连接所在的 schema
+     * @param databaseProductName 数据库产品名（{@code DatabaseMetaData#getDatabaseProductName()}）
      * @return 是否为系统表
      */
     private static boolean isSystemTable(String tableCatalog, String tableSchema,
-                                         String currentCatalog, String currentSchema) {
-        if (!isSame(tableCatalog, currentCatalog)
-                && tableCatalog != null && SYSTEM_CATALOGS.contains(tableCatalog.toLowerCase(Locale.ROOT))) {
-            return true;
+                                         String currentCatalog, String currentSchema, String databaseProductName) {
+        if (tableCatalog != null) {
+            String catalog = tableCatalog.toLowerCase(Locale.ROOT);
+            if (SQL_SERVER_SYSTEM_DATABASES.contains(catalog) && isSqlServer(databaseProductName)) {
+                return true;
+            }
+            if (!isSame(tableCatalog, currentCatalog) && SYSTEM_CATALOGS.contains(catalog)) {
+                return true;
+            }
         }
         return !isSame(tableSchema, currentSchema) && tableSchema != null && isSystemSchema(tableSchema);
+    }
+
+    private static boolean isSqlServer(String databaseProductName) {
+        return databaseProductName != null
+                && databaseProductName.toLowerCase(Locale.ROOT).contains("sql server");
     }
 
     private static boolean isSystemSchema(String schema) {

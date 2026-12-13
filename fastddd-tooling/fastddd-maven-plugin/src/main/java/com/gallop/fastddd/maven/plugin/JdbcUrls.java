@@ -143,6 +143,26 @@ final class JdbcUrls {
         return "host=" + endpoint.host() + ", port=" + endpoint.port() + ", database=" + endpoint.database();
     }
 
+    /**
+     * SQL Server 的 URL 没有写 {@code databaseName} 时返回一句提示，其余情况返回空串。
+     *
+     * <p>不写时连接落在系统库 {@code master} 里，那里只有系统表，读表的结果是一张表都没有。
+     * 提示里不带主机、端口和 URL 原文。</p>
+     *
+     * @param url JDBC URL
+     * @return 提示，以句号开头，可以直接接在一条消息后面
+     */
+    static String missingDatabaseNameHint(String url) {
+        if (url == null || !url.trim().toLowerCase(Locale.ROOT).startsWith("jdbc:sqlserver:")) {
+            return "";
+        }
+        if (!UNKNOWN.equals(parse(url).database())) {
+            return "";
+        }
+        return "。SQL Server 的 URL 没有写 databaseName，连接落在系统库 master 里，那里只有系统表；"
+                + "要读业务表请加上 databaseName=<库名>";
+    }
+
     // ==================== 内部实现 ====================
 
     private static String defaultPort(String subProtocol) {

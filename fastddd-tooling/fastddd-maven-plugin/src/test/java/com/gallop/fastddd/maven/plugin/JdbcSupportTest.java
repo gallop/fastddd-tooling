@@ -63,6 +63,22 @@ class JdbcSupportTest {
         assertFalse(description.contains("user=sa"), "定位串不得带出 URL 参数");
     }
 
+    @Test
+    void noDatabaseNameHintOnlyForASqlServerUrlThatNamesNoDatabase() {
+        String hint = JdbcUrls.missingDatabaseNameHint("jdbc:sqlserver://db.internal:1433;encrypt=false");
+
+        assertTrue(hint.contains("databaseName") && hint.contains("master"),
+                "提示要说出缺什么、连到了哪里: " + hint);
+        assertFalse(hint.contains("db.internal") || hint.contains("1433"), "提示里不带主机和端口: " + hint);
+        assertEquals("", JdbcUrls.missingDatabaseNameHint("jdbc:sqlserver://db;databaseName=app"), "写了 databaseName");
+        assertEquals("", JdbcUrls.missingDatabaseNameHint("jdbc:sqlserver://db;DatabaseName=app"), "属性名不分大小写");
+        assertEquals("", JdbcUrls.missingDatabaseNameHint("jdbc:mysql://db:3306/?useSSL=false"), "别的数据库");
+        assertEquals("", JdbcUrls.missingDatabaseNameHint("jdbc:postgresql://db:5432/"), "别的数据库");
+        assertEquals("", JdbcUrls.missingDatabaseNameHint("jdbc:h2:mem:testdb"), "别的数据库");
+        assertEquals("", JdbcUrls.missingDatabaseNameHint(null), "没有 URL");
+        assertEquals("", JdbcUrls.missingDatabaseNameHint("not-a-jdbc-url"), "解析不了的 URL");
+    }
+
     // ==================== JdbcConnectionCheck ====================
 
     @Test
