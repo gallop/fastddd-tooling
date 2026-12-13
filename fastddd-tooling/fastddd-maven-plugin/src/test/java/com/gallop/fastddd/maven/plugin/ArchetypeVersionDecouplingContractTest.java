@@ -177,4 +177,17 @@ class ArchetypeVersionDecouplingContractTest {
         }
         return null;
     }
+
+    /**
+     * 历史缺陷：原型 POM 在 {@code enableEvent} 为真时写出 {@code <rocketmq.version>5.1.4</rocketmq.version>}。
+     * 5.1.4 是 RocketMQ 客户端的版本，fastddd-bom 里的 {@code rocketmq.version} 2.2.3 指的是
+     * rocketmq-spring-boot-starter，同名不同义；在以 spring-boot-starter-parent 为 parent 的原型 POM 里，
+     * 这个属性也不参与任何受管版本。
+     */
+    @Test
+    void archetypePomDeclaresNoRocketmqVersionProperty() throws Exception {
+        String pom = archetypeResource("src/main/resources/archetype-resources/pom.xml");
+
+        assertFalse(pom.contains("rocketmq.version"), "原型 POM 不得声明 rocketmq.version");
+    }
 }
