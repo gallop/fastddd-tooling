@@ -476,6 +476,13 @@ public class TemplateContext {
      * <p>示例：user_info -> UserInfo, test-app -> TestApp
      */
     public String toPascalCase(String input) {
+        return pascalCase(input);
+    }
+
+    /**
+     * {@link #toPascalCase} 的静态形式：还没有上下文对象的时候（比如参数校验）也用同一套规则取名
+     */
+    public static String pascalCase(String input) {
         if (input == null || input.isEmpty()) {
             return input;
         }
