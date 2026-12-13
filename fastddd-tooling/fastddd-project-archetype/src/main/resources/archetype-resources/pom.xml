@@ -38,9 +38,6 @@
         <log4j2.version>2.25.5</log4j2.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-#if(${enableEvent} == "true")
-        <rocketmq.version>5.1.4</rocketmq.version>
-#end
     </properties>
 
     <dependencies>

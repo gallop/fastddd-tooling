@@ -11,7 +11,7 @@
     <packaging>jar</packaging>
 
     <name>${artifactId}</name>
-    <description>${projectDescription!"FastDDD Application - " + modelTypeDisplayName + " Model"}</description>
+    <description>${projectDescription!((modelType == "RICH")?then(msg.proj.pom.description.rich, msg.proj.pom.description.anemic))}</description>
 
     <parent>
         <groupId>org.springframework.boot</groupId>
@@ -46,9 +46,6 @@
 <#if (richDependencies!false) || modelType == "RICH">
         <mapstruct.version>1.5.5.Final</mapstruct.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
-</#if>
-<#if enableEvent?? && enableEvent>
-        <rocketmq.version>5.1.4</rocketmq.version>
 </#if>
 <#if (connectionPool!"HIKARI") == "DRUID">
         <!-- ${msg.proj.pom.druidVersionNote} -->

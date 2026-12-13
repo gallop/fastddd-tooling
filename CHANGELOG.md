@@ -14,6 +14,25 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ### Fixed
 
+- `init-project` fails the build before generating anything when the startup class would have the same name as a
+  class that a context generates. With `-Dinit.artifactId=return-request-service -Dinit.contexts=return_request`
+  such a project built fine and failed at startup with `ConflictingBeanDefinitionException`: the startup class and
+  the context's `ReturnRequestService` became two beans with one name. The check covers every class a context
+  generates, the value types included (a project whose startup class only shares its name with the aggregate root
+  does start). The naming rules are unchanged; the message names the artifactId, the context and the class, and
+  says to change the artifactId or the context name.
+- `init.idStrategy` is validated: `AUTO`, `ASSIGN_ID`, `INPUT` and `NONE` are accepted (case-insensitive), any
+  other value fails the build with the accepted values listed. Any value used to be written into the generated
+  `application.yml` as it was (`SEQUENCE` became `id-type: sequence`).
+- The POM of a project generated with `-Dinit.language=en` has an English description
+  (`FastDDD Application - Rich Model`); it mixed Chinese and English before
+  (`FastDDD Application - 充血模型 Model`). The Chinese description is unchanged.
+- The POM template of `init-project` no longer carries a `rocketmq.version` property for the event module. The
+  branch never took effect (the variable it tested is not visible where the POM is rendered), and it was wrong
+  anyway: `5.1.4` is the version of the RocketMQ client, while `fastddd-bom` uses the same property name for
+  `rocketmq-spring-boot-starter` (2.2.3). The same lines are removed from the `fastddd-project-archetype` POM,
+  where the branch did take effect: a project generated from the archetype with `enableEvent=true` had a
+  `rocketmq.version` property that took part in no managed version.
 - `generate-doc` documents the tables of the database named in the JDBC URL only. Tables were read without
   naming the database, so on a MySQL server the tables of every other database ended up in this database's
   documentation, and two tables with the same name had their columns mixed.
@@ -35,6 +54,10 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ### Changed
 
+- `init-project`: a context whose name ends with `s` gets a controller path without a second `s`. `after_sales`
+  maps to `/api/afterSales` (it was `/api/afterSaless`); the Swagger tag and the "List all" summary follow the same
+  rule. Nothing changes for other names (`order_item` is still `/api/orderItems`). Clients of a project generated
+  from a context name ending in `s` have to call the new path.
 - `generate-doc` documents the database named in the JDBC URL only. To document every database of a
   server, run it once per database. When the URL names no database, every table the connection can see
   is still documented, except those kept in system databases and system schemas.

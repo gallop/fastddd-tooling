@@ -5,6 +5,7 @@ import com.gallop.fastddd.templates.TemplateContext.DatabaseType;
 import com.gallop.fastddd.templates.TemplateContext.ModelType;
 import com.gallop.fastddd.templates.TemplateMessages;
 import com.gallop.fastddd.templates.TemplateRenderer;
+import com.gallop.fastddd.tooling.api.IdStrategy;
 import com.gallop.fastddd.tooling.api.compat.CompatibilityMatrix;
 import freemarker.template.Configuration;
 import freemarker.template.TemplateExceptionHandler;
@@ -25,6 +26,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -60,7 +62,8 @@ public class InitProjectMojo extends AbstractMojo {
     private String modelType;
 
     /**
-     * 主键生成策略（AUTO/ASSIGN_ID/INPUT/NONE），渲染到生成项目 mybatis-plus id-type 默认值。
+     * 主键生成策略（AUTO/ASSIGN_ID/INPUT/NONE，不区分大小写，见 {@link IdStrategy}），渲染到生成项目
+     * mybatis-plus id-type 默认值。其余的值在生成之前让构建失败。
      */
     @Parameter(property = "init.idStrategy", defaultValue = "ASSIGN_ID")
     private String idStrategy;
@@ -199,7 +202,7 @@ public class InitProjectMojo extends AbstractMojo {
             .version(version)
             .packageName(packageName)
             .modelType(ModelType.valueOf(modelType.toUpperCase()))
-            .idStrategy(idStrategy != null ? idStrategy.toUpperCase() : "ASSIGN_ID")
+            .idStrategy(idStrategy)
             .databaseType(DatabaseType.valueOf(databaseType.toUpperCase()))
             .enableCQRS("RICH".equalsIgnoreCase(modelType))
             .modules(buildModuleSet())
@@ -456,6 +459,41 @@ public class InitProjectMojo extends AbstractMojo {
         }
     }
 
+    /**
+     * 一个限界上下文生成的类型：类名 = 上下文名的 PascalCase + 后缀，顺序与 {@link #generateSingleContext}
+     * 写出文件的顺序一致；{@code CreatedEvent} 只在开启事件模块时生成。
+     *
+     * <p>启动类的名字不能与其中任何一个相同（见 {@link #validateParameters}）。这张表必须和
+     * {@code project/context/*.ftl} 里声明的类型名一致，由 {@code InitProjectMojoStartupClassNameTest} 守住。</p>
+     */
+    private static final List<ContextType> CONTEXT_TYPES = List.of(
+        new ContextType("", false),
+        new ContextType("Repository", false),
+        new ContextType("Status", false),
+        new ContextType("CreatedEvent", true),
+        new ContextType("Service", false),
+        new ContextType("PO", false),
+        new ContextType("Mapper", false),
+        new ContextType("Converter", false),
+        new ContextType("RepositoryImpl", false),
+        new ContextType("Controller", false),
+        new ContextType("Response", false));
+
+    /** 类名后缀；{@code eventOnly} 的类型只在开启事件模块时生成。 */
+    private record ContextType(String suffix, boolean eventOnly) {
+    }
+
+    /** 一个限界上下文会生成的全部类型的简单类名；{@code pascalContextName} 是上下文名的 PascalCase。 */
+    static List<String> generatedContextClassNames(String pascalContextName, boolean eventEnabled) {
+        List<String> names = new ArrayList<>();
+        for (ContextType type : CONTEXT_TYPES) {
+            if (!type.eventOnly() || eventEnabled) {
+                names.add(pascalContextName + type.suffix());
+            }
+        }
+        return names;
+    }
+
     private void generateSingleContext(File projectDir, TemplateContext baseCtx,
                                        TemplateRenderer renderer, String rawContextName)
             throws IOException, MojoExecutionException {
@@ -623,6 +661,14 @@ public class InitProjectMojo extends AbstractMojo {
         } catch (IllegalArgumentException e) {
             throw new MojoExecutionException("init.language " + e.getMessage());
         }
+        // 主键策略不区分大小写，两头的空白不算数；规范化后的值才是写进 application.yml 和 README 的那个
+        String normalizedIdStrategy =
+            idStrategy == null ? "ASSIGN_ID" : idStrategy.trim().toUpperCase(Locale.ROOT);
+        if (!IdStrategy.isValid(normalizedIdStrategy)) {
+            throw new MojoExecutionException("init.idStrategy 必须是 " + acceptedIdStrategies()
+                + "（不区分大小写）。当前值: '" + idStrategy + "'");
+        }
+        idStrategy = normalizedIdStrategy;
         if (packageName == null || packageName.trim().isEmpty()) {
             packageName = groupId;
         }
@@ -650,7 +696,38 @@ public class InitProjectMojo extends AbstractMojo {
                         "重复的 context 名称: '" + pascal + "'。请检查 -Dinit.contexts 参数。");
                 }
             }
+            // 启动类按 artifactId 取名，上下文里的类按上下文名取名。同名拦下的范围是上下文生成的每一个类；
+            // 真正启动不了的是其中的一方为 Spring Bean 的时候（启动类本身就是，上下文的 Service、Controller、
+            // Mapper、RepositoryImpl 也是），实测同名的只是聚合根、状态枚举这类时项目能启动
+            String applicationClassName = TemplateContext.pascalCase(artifactId);
+            for (String ctx : contexts.split(",")) {
+                String trimmed = ctx.trim();
+                if (trimmed.isEmpty()) continue;
+                List<String> contextClassNames =
+                    generatedContextClassNames(TemplateContext.pascalCase(trimmed), enableEvent);
+                for (String contextClassName : contextClassNames) {
+                    if (contextClassName.equals(applicationClassName)) {
+                        throw new MojoExecutionException("启动类的名字不能与上下文生成的类同名：artifactId '"
+                            + artifactId + "' 的启动类叫 " + applicationClassName + "，context '" + trimmed
+                            + "' 生成的 " + contextClassName + " 与它同名。两者只要有一个是 Spring Bean，项目就无法启动"
+                            + "（Spring 启动时报 ConflictingBeanDefinitionException）；启动类本身就是 Bean，上下文的 "
+                            + "Service、Controller、Mapper、RepositoryImpl 也是。请换一个 -Dinit.artifactId，或者换一个上下文名。");
+                    }
+                }
+            }
         }
+    }
+
+    /** init.idStrategy 可接受的值：与生成项目 README 的策略表是同一份（{@link IdStrategy}）。 */
+    private static String acceptedIdStrategies() {
+        StringBuilder accepted = new StringBuilder();
+        for (IdStrategy strategy : IdStrategy.values()) {
+            if (accepted.length() > 0) {
+                accepted.append(", ");
+            }
+            accepted.append(strategy.getCode());
+        }
+        return accepted.toString();
     }
 
     private void displayConfiguration() {
@@ -661,6 +738,7 @@ public class InitProjectMojo extends AbstractMojo {
         getLog().info("  version       : " + version);
         getLog().info("  package       : " + packageName);
         getLog().info("  modelType     : " + modelType);
+        getLog().info("  idStrategy    : " + idStrategy);
         getLog().info("  databaseType  : " + databaseType);
         getLog().info("  enableSecurity: " + enableSecurity);
         getLog().info("  enableCache   : " + enableCache);

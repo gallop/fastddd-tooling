@@ -14,6 +14,19 @@
 
 ### 修复
 
+- `init-project` 在启动类会与某个上下文生成的类同名时，生成之前就让构建失败。用
+  `-Dinit.artifactId=return-request-service -Dinit.contexts=return_request` 生成的项目以前能生成、能编译，启动时才报
+  `ConflictingBeanDefinitionException`：启动类和上下文的 `ReturnRequestService` 成了两个同名的 Bean。校验覆盖上下文生成的
+  每一个类，聚合根、状态枚举这类不是 Bean 的也算（启动类只和聚合根同名的项目其实能启动）。命名规则没有改；错误信息写明
+  artifactId、上下文和冲突的类名，并提示换 artifactId 或换上下文名。
+- `init.idStrategy` 现在有校验：接受 `AUTO`、`ASSIGN_ID`、`INPUT`、`NONE`（不区分大小写），其余值让构建失败并列出
+  可接受的值。以前任何值都会原样写进生成的 `application.yml`（`SEQUENCE` 变成 `id-type: sequence`）。
+- `-Dinit.language=en` 生成的 POM 描述是英文（`FastDDD Application - Rich Model`），以前中英混排
+  （`FastDDD Application - 充血模型 Model`）。中文的描述不变。
+- `init-project` 的 POM 模板去掉了事件模块的 `rocketmq.version` 属性分支。这段分支从来不会生效（它判断的变量在渲染
+  POM 的地方看不到），而且本身是错的：5.1.4 是 RocketMQ 客户端的版本，`fastddd-bom` 用同名的 `rocketmq.version`
+  指 `rocketmq-spring-boot-starter`（2.2.3）。`fastddd-project-archetype` 原型 POM 里同样的一段一起删掉，那一段是会
+  生效的：原型开着事件模块（`enableEvent=true`）生成的项目带着一个不参与任何受管版本的 `rocketmq.version`。
 - `generate-doc` 只写 JDBC URL 里那个库的表。读表时不带库，同一台 MySQL 服务器上别的库的表会被写进
   这个库的文档，两个库里同名的表还会把列混在一起。
 - `generate-doc` 把名字以 `sys`、`system`、`user_`、`all_`、`dba_`、`mysql`、`pg_` 开头的表当成系统表跳过
@@ -28,6 +41,9 @@
 
 ### 变更
 
+- `init-project`：名字以 s 结尾的上下文，Controller 的路径不再多一个 s。`after_sales` 对应 `/api/afterSales`
+  （以前是 `/api/afterSaless`），Swagger 的 `@Tag` 和「List all」摘要文字按同一规则。其余上下文名不变（`order_item` 仍是
+  `/api/orderItems`）。用这类上下文名生成的项目，调用方要改用新路径。
 - `generate-doc` 只写 URL 里那个库的表。以前靠它一次写出整台服务器上所有库的文档的，要按库分别执行。
   URL 里没有写库名时不限库，仍然写出能看到的全部库的表（系统库、系统 schema 里的除外）。
 - fastdoc Web starter（`fastddd-fastdoc-spring-boot-starter`）和 `generate-doc` 读表的方式相同，接口返回的
