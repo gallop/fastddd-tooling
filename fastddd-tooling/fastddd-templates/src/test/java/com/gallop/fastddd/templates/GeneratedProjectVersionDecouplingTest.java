@@ -163,9 +163,8 @@ class GeneratedProjectVersionDecouplingTest {
 
     /**
      * 安全修复覆盖（2026-12，依据 OWASP Dependency-Check）：生成工程以 spring-boot-starter-parent 为 parent，
-     * import fastddd-bom 覆盖不了从 parent 继承的 Boot 直接受管条目，Commons Lang 和 Tomcat 一样要靠 Boot 官方
-     * 版本属性带上来（Netty、Jackson、Log4j2 由 import 的 fastddd-bom 带上来）。少了这些属性，
-     * 新生成的工程会带着已知高危漏洞启动。
+     * 没有 import fastddd-bom，Boot 受管的 Commons Lang、Tomcat、Jackson、Log4j2 都要靠 Boot 的版本属性带上来，
+     * 版本与 fastddd-bom 一致。少了这些属性，新生成的工程会带着已知高危漏洞启动。
      */
     @Test
     void generatedPomDeclaresSecurityFixVersionsOfBootManagedLibraries() throws Exception {
@@ -173,9 +172,42 @@ class GeneratedProjectVersionDecouplingTest {
 
         assertThat(propertyOf(doc, "tomcat.version")).isEqualTo("10.1.59");
         assertThat(propertyOf(doc, "commons-lang3.version")).isEqualTo("3.18.0");
+        assertThat(propertyOf(doc, "jackson-bom.version"))
+                .as("Jackson：版本与 fastddd-bom 一致，属性名用 Boot 的")
+                .isEqualTo("2.21.5");
+        assertThat(propertyOf(doc, "log4j2.version"))
+                .as("Log4j2：版本与 fastddd-bom 一致；log4j-bom.version 是框架 BOM 自己的属性名，这里不生效")
+                .isEqualTo("2.25.5");
+    }
+
+    /**
+     * 历史缺陷：POM 里的注释写的是 Netty / Jackson / Log4j2 由 import 的 fastddd-bom 带上来、不用声明，
+     * 而生成的 POM 没有 import 任何 BOM。
+     */
+    @Test
+    void generatedPomCommentNoLongerSaysTheVersionsComeThroughTheImportedBom() throws Exception {
+        String chinese = renderer.render("project/pom.xml.ftl", contextWithDistinctVersions());
+        assertThat(chinese)
+                .doesNotContain("由 import 的 fastddd-bom")
+                .contains("<jackson-bom.version>2.21.5</jackson-bom.version>")
+                .contains("<log4j2.version>2.25.5</log4j2.version>");
+
+        String english = rendererFor("en").render("project/pom.xml.ftl", contextWithDistinctVersions());
+        assertThat(english).doesNotContain("imported fastddd-bom");
     }
 
     // ==================== 辅助 ====================
+
+    /** 按指定语言注入文案字典的渲染器。 */
+    private static TemplateRenderer rendererFor(String language) {
+        Configuration configuration = new Configuration(Configuration.VERSION_2_3_32);
+        configuration.setClassForTemplateLoading(TemplateContext.class, "/templates");
+        configuration.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        configuration.setTemplateExceptionHandler(TemplateExceptionHandler.RETHROW_HANDLER);
+        configuration.setLogTemplateExceptions(false);
+        TemplateMessages.apply(configuration, language);
+        return new TemplateRenderer(configuration);
+    }
 
     private TemplateContext contextWithDistinctVersions() {
         return TemplateContext.builder()

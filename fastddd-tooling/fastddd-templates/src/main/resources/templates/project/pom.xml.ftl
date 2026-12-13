@@ -33,6 +33,8 @@
         <!-- ${msg.proj.pom.depsSecurityNote1}
              ${msg.proj.pom.depsSecurityNote2} -->
         <commons-lang3.version>3.18.0</commons-lang3.version>
+        <jackson-bom.version>2.21.5</jackson-bom.version>
+        <log4j2.version>2.25.5</log4j2.version>
         <maven.compiler.release>${javaVersion}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <springdoc.version>2.8.17</springdoc.version>
