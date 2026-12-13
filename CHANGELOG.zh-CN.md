@@ -41,6 +41,11 @@
 
 - 插件自带的 SQL Server 驱动 `mssql-jdbc` 从 12.10.2.jre11 升到 13.6.3.jre11，修掉 CVE-2026-70003（CVSS 8.7）。
   这个版本原先由 Spring Boot 的 BOM 受管，现在由根 POM 显式受管。
+- `init-project` 生成的项目（以及 `fastddd-project-archetype` 原型生成的项目）用 Boot 的 `jackson-bom.version`、
+  `log4j2.version` 属性钉住 Jackson 2.21.5 和 Log4j2 2.25.5，与 `fastddd-bom` 受管的版本一致。此前生成 POM 里的注释说
+  这几个库由 import 的 `fastddd-bom` 带上来、不用声明，但生成的 POM 以 `spring-boot-starter-parent` 为 parent、没有
+  import 任何 BOM，项目实际解析到的是 Boot 3.5.16 自带的 Jackson 2.21.4 和 Log4j2 2.24.3，这两个版本带已知高危漏洞。
+  Netty 没有钉：生成的项目没有依赖会带入 Netty。
 
 ## [1.0.8] - 2026-12-10
 
