@@ -14,6 +14,28 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ### Fixed
 
+- The `init-data.sql` that `init-project` generates could only run on MySQL. `sys_user_role`, `sys_role_permission`
+  and `sys_audit_log` declared their indexes with MySQL's inline syntax (`INDEX idx_user_id (user_id)`), so creating
+  the tables failed on PostgreSQL and H2 (`type "idx_user_id" does not exist`, `Unknown data type: "IDX_USER_ID"`)
+  and the README's "create the business tables" step did not work on either database; H2 also rejects `TINYINT(1)`.
+  The script is now written per database: unchanged for MySQL; on PostgreSQL and H2 the indexes are created after the
+  tables and their names include the table name (index names are unique per schema on both).
+- The roles, permissions and menus in `init-data.sql` could be inserted only once: deduplication relied on
+  `ON DUPLICATE KEY`, which only MySQL has. On PostgreSQL and H2 an existing row is now left alone, so the script
+  can be run again.
+- `sys_audit_log.method` in `init-data.sql` was 10 characters wide, too short for the method names the framework
+  writes (such as `AuthController.login`). Measured on H2: the audit insert failed and the entry fell back to the
+  log. The column is now 200 characters, as in the DDL the framework uses when it creates the table itself.
+- A project generated with `-Dinit.databaseType=h2` created only the sample business tables at startup. No script
+  ever created the `sys_*` tables used for sign-in and permissions: `init-data.sql` is not one of the file names
+  Spring Boot runs by default. `application.yml` now has Spring Boot run `init-data.sql` at startup, and the
+  generated README says so.
+- Two names in `init.contexts` that differ only in case (`OrderItem`, `Orderitem`) now fail the build. They used to
+  pass the duplicate check, and the two packages then differed only in case as well (`orderItem`, `orderitem`); on
+  a case-insensitive file system (Windows, macOS) they ended up in one directory, the one generated later
+  overwriting the earlier one.
+- The generated README called `AUTO` the default id strategy; the default is `ASSIGN_ID`. The table no longer
+  marks it as the default.
 - `init-project` fails the build before generating anything when the startup class would have the same name as a
   class that a context generates. With `-Dinit.artifactId=return-request-service -Dinit.contexts=return_request`
   such a project built fine and failed at startup with `ConflictingBeanDefinitionException`: the startup class and
