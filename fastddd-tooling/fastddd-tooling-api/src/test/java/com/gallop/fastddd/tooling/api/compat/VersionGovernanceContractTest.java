@@ -155,44 +155,31 @@ class VersionGovernanceContractTest {
     }
 
     /**
-     * 1.0.8 配套 Framework 1.1.4 已发布到 Maven Central：它是唯一的 current 认证元组，上一个认证元组
-     * (1.0.7, 1.1.3) 降为 released——矩阵里不能出现两个 current，已发布过的元组也不能再标成 candidate。
+     * 1.0.9 配套 Framework 1.1.4 已发布到 Maven Central：它是唯一的 current 认证元组，上一个认证元组
+     * (1.0.8, 1.1.4) 降为 released——矩阵里不能出现两个 current，已发布过的元组也不能再标成 candidate。
      */
     @Test
-    void publishedTooling108IsTheOnlyCurrentTupleAnd107IsReleased() {
+    void publishedTooling109IsTheOnlyCurrentTupleAnd108IsReleased() {
         CompatibilityMatrix matrix = CompatibilityMatrix.load();
 
         assertThat(matrix.getCompatibleTuples())
                 .filteredOn(t -> "current".equals(t.status()))
                 .extracting(CompatibilityMatrix.CompatibleTuple::tooling,
                         CompatibilityMatrix.CompatibleTuple::framework)
-                .as("current 认证元组须有且只有一个，且是已发布的 (1.0.8, 1.1.4)")
-                .containsExactly(tuple("1.0.8", "1.1.4"));
+                .as("current 认证元组须有且只有一个，且是已发布的 (1.0.9, 1.1.4)")
+                .containsExactly(tuple("1.0.9", "1.1.4"));
+        assertThat(matrix.getCompatibleTuples())
+                .filteredOn(t -> "candidate".equals(t.status()))
+                .as("1.0.9 发布之后矩阵里不再有 candidate")
+                .isEmpty();
 
         CompatibilityMatrix.CompatibleTuple previous = matrix.getCompatibleTuples().stream()
-                .filter(t -> "1.0.7".equals(t.tooling()) && "1.1.3".equals(t.framework()))
+                .filter(t -> "1.0.8".equals(t.tooling()) && "1.1.4".equals(t.framework()))
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("兼容矩阵须登记元组 (tooling 1.0.7, framework 1.1.3)"));
+                .orElseThrow(() -> new AssertionError("兼容矩阵须登记元组 (tooling 1.0.8, framework 1.1.4)"));
         assertThat(previous.status())
-                .as("1.0.7 在 1.0.8 发布时降格 released，历史已发布兼容记录保留")
+                .as("1.0.8 在 1.0.9 发布时降格 released，历史已发布兼容记录保留")
                 .isEqualTo("released");
-    }
-
-    /**
-     * 1.0.9 候选登记：配套 Framework 1.1.4（已在 Maven Central）。发布之前 current 认证元组仍是 (1.0.8, 1.1.4)，
-     * Maven Central 发布之后才升格；已发布的元组不能再标成 candidate。
-     */
-    @Test
-    void candidateTooling109IsRegisteredWithTheReleasedFramework114() {
-        CompatibilityMatrix matrix = CompatibilityMatrix.load();
-
-        CompatibilityMatrix.CompatibleTuple candidate = matrix.getCompatibleTuples().stream()
-                .filter(t -> "1.0.9".equals(t.tooling()) && "1.1.4".equals(t.framework()))
-                .findFirst()
-                .orElseThrow(() -> new AssertionError("兼容矩阵须登记元组 (tooling 1.0.9, framework 1.1.4)"));
-        assertThat(candidate.status())
-                .as("1.0.9 已登记为候选，Maven Central 发布后升格 current")
-                .isEqualTo("candidate");
     }
 
     // ==================== POM 解析辅助 ====================
