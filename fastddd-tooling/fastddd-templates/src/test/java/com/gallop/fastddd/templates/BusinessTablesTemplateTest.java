@@ -126,6 +126,19 @@ class BusinessTablesTemplateTest {
     }
 
     @Test
+    void readmeNamesBothStartupScriptsWhenTheDevDatabaseIsEmbedded() throws IOException {
+        // 开发环境连 H2 时启动时执行的是两个脚本：示例业务表（schema.sql）和登录用的 sys_* 表（init-data.sql）。
+        // 两个文件名各自出现还不够：以前 README 也提到 init-data.sql，说的是换成自己管理的数据库后再执行它
+        for (String language : new String[] {"zh", "en"}) {
+            String readme = render("README.md.ftl", language, TemplateContext.DatabaseType.H2, TABLES, true);
+
+            assertThat(readme).as("%s 的 README", language)
+                    .containsPattern("启动时自动执行 `[^`]*schema\\.sql` 和 `[^`]*init-data\\.sql`"
+                            + "|runs `[^`]*schema\\.sql` and `[^`]*init-data\\.sql` on startup");
+        }
+    }
+
+    @Test
     void readmeHasNoTableStepWithoutContexts() throws IOException {
         for (TemplateContext.DatabaseType databaseType : TemplateContext.DatabaseType.values()) {
             String readme = render("README.md.ftl", "zh", databaseType, List.of(), true);

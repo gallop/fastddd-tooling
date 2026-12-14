@@ -14,6 +14,22 @@
 
 ### 修复
 
+- `init-project` 生成的 `init-data.sql` 只能在 MySQL 上执行。`sys_user_role`、`sys_role_permission`、`sys_audit_log`
+  把索引写成了 MySQL 独有的内联写法（`INDEX idx_user_id (user_id)`），在 PostgreSQL 和 H2 上建表报错
+  （`type "idx_user_id" does not exist`、`Unknown data type: "IDX_USER_ID"`），README「建业务表」这一步在这两种数据库上
+  走不通；H2 还不接受 `TINYINT(1)`。现在脚本按数据库各写一份：MySQL 的不变，PostgreSQL、H2 的把索引放在建表语句
+  之后，索引名带上表名（这两种数据库里索引名在整个 schema 内唯一）。
+- `init-data.sql` 里的角色、权限、菜单只能插入一次：去重用的 `ON DUPLICATE KEY` 只有 MySQL 有。现在 PostgreSQL、H2 上
+  行已经存在时不再插入，脚本可以重复执行。
+- `init-data.sql` 的 `sys_audit_log.method` 只有 10 个字符，框架写入的方法名（如 `AuthController.login`）放不下。H2 上
+  实测审计日志入库失败、退回写日志。现在是 200，与框架自己建这张表时的写法一致。
+- `-Dinit.databaseType=h2` 生成的项目启动时只建示例业务表。登录、权限用的 `sys_*` 表没有任何脚本去建：`init-data.sql`
+  不在 Spring Boot 默认执行的文件名里。现在 `application.yml` 让 Spring Boot 启动时一并执行 `init-data.sql`，生成的
+  README 同步改了说明。
+- `init.contexts` 里只差大小写的两个名字（`OrderItem`、`Orderitem`）现在让构建失败。以前能通过重名检查，两个上下文的
+  包名也就只差大小写（`orderItem`、`orderitem`），在 Windows、macOS 这类不区分大小写的文件系统上写进同一个目录，
+  后生成的覆盖先生成的。
+- 生成的 README 把 `AUTO` 写成默认的主键策略，实际默认是 `ASSIGN_ID`。表里不再标「默认」。
 - `generate-code` 的类型映射不全：SQL Server 的 `nvarchar`、`nchar`、`nvarchar(max)`、`ntext`、`xml` 列生成的字段是
   `Object`，带时区的 `datetimeoffset` 也是（SQL Server 2019 实测）。现在前五种是 `String`，`datetimeoffset` 是
   `OffsetDateTime`。类型表补上了 JDBC 标准的国家字符集和带时区时间的类型码，以及 SQL Server 驱动自报的两个

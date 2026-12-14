@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
@@ -17,6 +18,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -112,6 +114,25 @@ class InitProjectMojoIdStrategyValidationTest {
             assertEquals(expected, fromReadme, language + " README 的主键策略表");
             assertEquals(expected, fromYml, language + " application.yml 的注释");
         }
+    }
+
+    /**
+     * 生成的 README 不把 {@code AUTO} 写成默认：{@code init.idStrategy} 不设时生成的是 {@code ASSIGN_ID}，
+     * 当前项目用哪个，README 在策略表的上方单独写了一行。
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"zh", "en"})
+    void readmeDoesNotCallAutoTheDefaultStrategy(String language) throws Exception {
+        Path project = generate("doc-auto-" + language, null, language);
+
+        List<String> autoRows = Files.readAllLines(project.resolve("README.md")).stream()
+                .filter(line -> line.startsWith("| `AUTO` |"))
+                .toList();
+        assertEquals(1, autoRows.size(), "README 的主键策略表里有且只有一行 AUTO: " + autoRows);
+        assertFalse(autoRows.get(0).contains("默认") || autoRows.get(0).toLowerCase(Locale.ROOT).contains("default"),
+                autoRows.get(0));
+        assertTrue(Files.readString(project.resolve("README.md")).contains("**ASSIGN_ID**"),
+                "不设 idStrategy 时项目用的是 ASSIGN_ID");
     }
 
     // ==================== 辅助 ====================

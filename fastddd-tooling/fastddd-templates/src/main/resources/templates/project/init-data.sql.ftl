@@ -33,6 +33,8 @@
   <#assign deletedType = "BIT NOT NULL DEFAULT 0">
   <#assign nowFunction = "GETDATE()">
   <#assign clobType = "NVARCHAR(MAX)">
+<#elseif databaseType == "H2">
+  <#assign booleanType = "TINYINT">
 </#if>
 
 -- ============================================
@@ -105,10 +107,14 @@ CREATE TABLE IF NOT EXISTS sys_user_role (
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP<#if databaseType == "MYSQL"> ON UPDATE CURRENT_TIMESTAMP</#if>,
     create_user VARCHAR(50),
-    update_user VARCHAR(50),
+    update_user VARCHAR(50)<#if databaseType == "MYSQL">,
     INDEX idx_user_id (user_id),
-    INDEX idx_role_id (role_id)
+    INDEX idx_role_id (role_id)</#if>
 )${tableSuffix};
+<#if databaseType != "MYSQL">
+CREATE INDEX IF NOT EXISTS idx_user_role_user_id ON sys_user_role (user_id);
+CREATE INDEX IF NOT EXISTS idx_user_role_role_id ON sys_user_role (role_id);
+</#if>
 
 -- ${msg.proj.initDataSql.rolePermissionTable}
 CREATE TABLE IF NOT EXISTS sys_role_permission (
@@ -119,10 +125,14 @@ CREATE TABLE IF NOT EXISTS sys_role_permission (
     create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP<#if databaseType == "MYSQL"> ON UPDATE CURRENT_TIMESTAMP</#if>,
     create_user VARCHAR(50),
-    update_user VARCHAR(50),
+    update_user VARCHAR(50)<#if databaseType == "MYSQL">,
     INDEX idx_role_id (role_id),
-    INDEX idx_permission_id (permission_id)
+    INDEX idx_permission_id (permission_id)</#if>
 )${tableSuffix};
+<#if databaseType != "MYSQL">
+CREATE INDEX IF NOT EXISTS idx_role_permission_role_id ON sys_role_permission (role_id);
+CREATE INDEX IF NOT EXISTS idx_role_permission_permission_id ON sys_role_permission (permission_id);
+</#if>
 
 -- ${msg.proj.initDataSql.auditLogTable}
 CREATE TABLE IF NOT EXISTS sys_audit_log (
@@ -130,7 +140,7 @@ CREATE TABLE IF NOT EXISTS sys_audit_log (
     username VARCHAR(50),
     operation VARCHAR(200),
     operation_type VARCHAR(50),
-    method VARCHAR(10),
+    method VARCHAR(200),
     request_url VARCHAR(500),
     request_params ${clobType},
     result ${clobType},
@@ -139,11 +149,16 @@ CREATE TABLE IF NOT EXISTS sys_audit_log (
     execution_time BIGINT,
     success ${booleanType} DEFAULT 1,
     error_message ${clobType},
-    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP<#if databaseType == "MYSQL">,
     INDEX idx_username (username),
     INDEX idx_create_time (create_time),
-    INDEX idx_operation_type (operation_type)
+    INDEX idx_operation_type (operation_type)</#if>
 )${tableSuffix};
+<#if databaseType != "MYSQL">
+CREATE INDEX IF NOT EXISTS idx_audit_log_username ON sys_audit_log (username);
+CREATE INDEX IF NOT EXISTS idx_audit_log_create_time ON sys_audit_log (create_time);
+CREATE INDEX IF NOT EXISTS idx_audit_log_operation_type ON sys_audit_log (operation_type);
+</#if>
 
 -- ${msg.proj.initDataSql.menuTable}
 CREATE TABLE IF NOT EXISTS sys_menu (
@@ -197,9 +212,16 @@ CREATE TABLE IF NOT EXISTS ${table} (
 -- ${msg.proj.initDataSql.adminNote4}
 
 -- ${msg.proj.initDataSql.initRole}
+<#-- 种子数据：MySQL 靠 ON DUPLICATE KEY 去重，其余数据库在行已存在时不再插入，脚本可以重复执行 -->
+<#assign adminRoleRow>'ADMIN', '${msg.proj.initDataSql.adminRoleName}', '${msg.proj.initDataSql.adminRoleDesc}', 1, 1, ${nowFunction}, ${nowFunction}</#assign>
 INSERT INTO sys_role (role_code, role_name, description, sort_order, status, create_time, update_time)
-VALUES ('ADMIN', '${msg.proj.initDataSql.adminRoleName}', '${msg.proj.initDataSql.adminRoleDesc}', 1, 1, ${nowFunction}, ${nowFunction})
-<#if databaseType == "MYSQL">ON DUPLICATE KEY UPDATE role_code = role_code</#if>;
+<#if databaseType == "MYSQL">
+VALUES (${adminRoleRow})
+ON DUPLICATE KEY UPDATE role_code = role_code;
+<#else>
+SELECT ${adminRoleRow}
+WHERE NOT EXISTS (SELECT 1 FROM sys_role WHERE role_code = 'ADMIN');
+</#if>
 
 -- ${msg.proj.initDataSql.userRoleNote1}
 -- ${msg.proj.initDataSql.userRoleNote2}
@@ -213,8 +235,7 @@ VALUES ('ADMIN', '${msg.proj.initDataSql.adminRoleName}', '${msg.proj.initDataSq
 -- );
 
 -- ${msg.proj.initDataSql.initPermissions}
-INSERT INTO sys_permission (permission_code, permission_name, remark, resource_type, path, method, parent_id, sort_order, status, create_time, update_time)
-VALUES
+<#assign permissionRows>
 ('system:user:view', '${msg.proj.initDataSql.permViewUser}', '${msg.proj.initDataSql.permViewUserDesc}', 1, '/sys-user', 'GET', 0, 1, 1, ${nowFunction}, ${nowFunction}),
 ('system:user:create', '${msg.proj.initDataSql.permCreateUser}', '${msg.proj.initDataSql.permCreateUserDesc}', 2, '/sys-user', 'POST', 0, 2, 1, ${nowFunction}, ${nowFunction}),
 ('system:user:update', '${msg.proj.initDataSql.permUpdateUser}', '${msg.proj.initDataSql.permUpdateUserDesc}', 2, '/sys-user', 'PUT', 0, 3, 1, ${nowFunction}, ${nowFunction}),
@@ -223,7 +244,18 @@ VALUES
 ('system:role:assign', '${msg.proj.initDataSql.permAssignRole}', '${msg.proj.initDataSql.permAssignRoleDesc}', 2, '/sys-role', 'POST', 0, 6, 1, ${nowFunction}, ${nowFunction}),
 ('system:permission:view', '${msg.proj.initDataSql.permViewPermission}', '${msg.proj.initDataSql.permViewPermissionDesc}', 1, '/sys-permission', 'GET', 0, 7, 1, ${nowFunction}, ${nowFunction}),
 ('system:menu:view', '${msg.proj.initDataSql.permViewMenu}', '${msg.proj.initDataSql.permViewMenuDesc}', 1, '/sys-menu', 'GET', 0, 8, 1, ${nowFunction}, ${nowFunction})
-<#if databaseType == "MYSQL">ON DUPLICATE KEY UPDATE permission_code = permission_code</#if>;
+</#assign>
+INSERT INTO sys_permission (permission_code, permission_name, remark, resource_type, path, method, parent_id, sort_order, status, create_time, update_time)
+<#if databaseType == "MYSQL">
+VALUES
+${permissionRows?trim}
+ON DUPLICATE KEY UPDATE permission_code = permission_code;
+<#else>
+SELECT * FROM (VALUES
+${permissionRows?trim}
+) AS seed
+WHERE NOT EXISTS (SELECT 1 FROM sys_permission WHERE permission_code = 'system:user:view');
+</#if>
 
 -- ${msg.proj.initDataSql.initRolePerm}
 INSERT INTO sys_role_permission (role_id, permission_id, create_time, update_time)
@@ -236,10 +268,16 @@ AND NOT EXISTS (
 );
 
 -- ${msg.proj.initDataSql.initMenu}
+<#assign rootMenuRow>'system', '${msg.proj.initDataSql.menuSystem}', 'directory', 0, '/system', NULL, 'Setting', 1, 1, ${nowFunction}, ${nowFunction}</#assign>
 INSERT INTO sys_menu (menu_code, menu_name, menu_type, parent_id, menu_path, component_path, icon, sort_order, status, create_time, update_time)
+<#if databaseType == "MYSQL">
 VALUES
-('system', '${msg.proj.initDataSql.menuSystem}', 'directory', 0, '/system', NULL, 'Setting', 1, 1, ${nowFunction}, ${nowFunction})
-<#if databaseType == "MYSQL">ON DUPLICATE KEY UPDATE menu_code = menu_code</#if>;
+(${rootMenuRow})
+ON DUPLICATE KEY UPDATE menu_code = menu_code;
+<#else>
+SELECT ${rootMenuRow}
+WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE menu_code = 'system');
+</#if>
 
 <#-- Create the parent first; INSERT ... SELECT avoids MySQL's target-table subquery restriction. -->
 <#list [
@@ -251,7 +289,8 @@ VALUES
 INSERT INTO sys_menu (menu_code, menu_name, menu_type, parent_id, menu_path, component_path, icon, sort_order, status, create_time, update_time)
 SELECT 'system:${menu.code}', '${menu.name}', 'menu', parent.id, '/system/${menu.code}', 'sys-${menu.code}/index', '${menu.icon}', ${menu?counter}, 1, ${nowFunction}, ${nowFunction}
 FROM sys_menu parent WHERE parent.menu_code = 'system'
-<#if databaseType == "MYSQL">ON DUPLICATE KEY UPDATE menu_code = sys_menu.menu_code</#if>;
+<#if databaseType == "MYSQL">ON DUPLICATE KEY UPDATE menu_code = sys_menu.menu_code<#else>
+AND NOT EXISTS (SELECT 1 FROM sys_menu child WHERE child.menu_code = 'system:${menu.code}')</#if>;
 </#list>
 
 -- ============================================

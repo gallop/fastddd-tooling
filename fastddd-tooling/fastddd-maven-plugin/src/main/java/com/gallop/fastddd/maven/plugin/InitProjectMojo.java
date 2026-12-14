@@ -682,7 +682,9 @@ public class InitProjectMojo extends AbstractMojo {
                 throw new MojoExecutionException(
                     "contexts 参数需要 modelType=RICH。ANEMIC 模型不支持限界上下文生成。");
             }
-            Set<String> seen = new HashSet<>();
+            // 包名由上下文名的首字母小写而来。只差大小写的两个上下文（OrderItem、Orderitem）包名也只差大小写，
+            // 在 Windows、macOS 这类不区分大小写的文件系统上会写进同一个目录，所以按不区分大小写查重
+            Map<String, String> seen = new HashMap<>();
             for (String ctx : contexts.split(",")) {
                 String trimmed = ctx.trim();
                 if (trimmed.isEmpty()) continue;
@@ -691,10 +693,17 @@ public class InitProjectMojo extends AbstractMojo {
                         "无效的 context 名称: '" + trimmed + "'。必须是合法 Java 标识符。");
                 }
                 String pascal = toPascalCase(trimmed);
-                if (!seen.add(pascal)) {
+                String first = seen.putIfAbsent(pascal.toLowerCase(Locale.ROOT), pascal);
+                if (first == null) {
+                    continue;
+                }
+                if (first.equals(pascal)) {
                     throw new MojoExecutionException(
                         "重复的 context 名称: '" + pascal + "'。请检查 -Dinit.contexts 参数。");
                 }
+                throw new MojoExecutionException("重复的 context 名称: '" + pascal + "'。请检查 -Dinit.contexts 参数。"
+                    + "它和 '" + first + "' 只差大小写，两个上下文的包名也就只差大小写，在不区分大小写的文件系统上"
+                    + "（Windows、macOS）后生成的会覆盖先生成的，请换一个名字。");
             }
             // 启动类按 artifactId 取名，上下文里的类按上下文名取名。同名拦下的范围是上下文生成的每一个类；
             // 真正启动不了的是其中的一方为 Spring Bean 的时候（启动类本身就是，上下文的 Service、Controller、
