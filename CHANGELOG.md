@@ -14,6 +14,13 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ### Fixed
 
+- The type mapping of `generate-code` was incomplete. On SQL Server, `nvarchar`, `nchar`, `nvarchar(max)`, `ntext` and
+  `xml` columns became `Object` fields, and so did `datetimeoffset`, which carries a time zone (measured on SQL Server
+  2019). The first five are `String` now and `datetimeoffset` is `OffsetDateTime`. The table gained the JDBC type
+  codes for national character and zoned date-time types and the two codes the SQL Server driver reports on its own
+  (`datetimeoffset` is not reported as `TIMESTAMP_WITH_TIMEZONE`). `sql_variant` columns are still `Object`.
+- The ANEMIC entity template imported `java.time.LocalDateTime` only: with a `date` or `time` column the generated
+  `LocalDate` / `LocalTime` field had no import and the code did not compile. Every java.time type in use is imported now.
 - `generate-doc` failed on every SQL Server connection with
   `FastDoc文档生成失败: 提取数据库文档元数据失败: The result set is closed.`. The table list was read
   table by table while each table was extracted, and extracting a table reads the table list again; the SQL

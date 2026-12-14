@@ -14,6 +14,12 @@
 
 ### 修复
 
+- `generate-code` 的类型映射不全：SQL Server 的 `nvarchar`、`nchar`、`nvarchar(max)`、`ntext`、`xml` 列生成的字段是
+  `Object`，带时区的 `datetimeoffset` 也是（SQL Server 2019 实测）。现在前五种是 `String`，`datetimeoffset` 是
+  `OffsetDateTime`。类型表补上了 JDBC 标准的国家字符集和带时区时间的类型码，以及 SQL Server 驱动自报的两个
+  类型码（`datetimeoffset` 不报标准的 `TIMESTAMP_WITH_TIMEZONE`）。`sql_variant` 列仍然是 `Object`。
+- ANEMIC 的实体模板只 import 了 `java.time.LocalDateTime`：表里有 `date`、`time` 列时，生成的 `LocalDate`、
+  `LocalTime` 字段没有 import，代码编译不过。现在按实际用到的类型逐个 import。
 - `generate-doc` 在 SQL Server 上一律失败，构建报
   `FastDoc文档生成失败: 提取数据库文档元数据失败: The result set is closed.`
   （中文系统上是「结果集已关闭。」）。原因是边遍历表清单边提取单表，提取单表时还要再读一次表清单，
