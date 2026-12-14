@@ -23,7 +23,7 @@ Add the plugin to your project's `pom.xml`:
         <plugin>
             <groupId>io.github.gallop.fastddd</groupId>
             <artifactId>fastddd-maven-plugin</artifactId>
-            <version>1.0.8</version>
+            <version>1.0.9</version>
         </plugin>
     </plugins>
 </build>
@@ -121,7 +121,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.8</version>
+    <version>1.0.9</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -149,7 +149,7 @@ mvn fastddd:generate-doc \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.8</version>
+    <version>1.0.9</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>
@@ -218,7 +218,7 @@ For any other database — H2, for example, whose driver is not bundled — add 
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.8</version>
+    <version>1.0.9</version>
     <dependencies>
         <dependency>
             <groupId>com.h2database</groupId>
@@ -351,7 +351,7 @@ mvn fastddd:generate-code \
 <plugin>
     <groupId>io.github.gallop.fastddd</groupId>
     <artifactId>fastddd-maven-plugin</artifactId>
-    <version>1.0.8</version>
+    <version>1.0.9</version>
     <configuration>
         <url>jdbc:mysql://localhost:3306/test</url>
         <username>root</username>

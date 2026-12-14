@@ -178,6 +178,23 @@ class VersionGovernanceContractTest {
                 .isEqualTo("released");
     }
 
+    /**
+     * 1.0.9 候选登记：配套 Framework 1.1.4（已在 Maven Central）。发布之前 current 认证元组仍是 (1.0.8, 1.1.4)，
+     * Maven Central 发布之后才升格；已发布的元组不能再标成 candidate。
+     */
+    @Test
+    void candidateTooling109IsRegisteredWithTheReleasedFramework114() {
+        CompatibilityMatrix matrix = CompatibilityMatrix.load();
+
+        CompatibilityMatrix.CompatibleTuple candidate = matrix.getCompatibleTuples().stream()
+                .filter(t -> "1.0.9".equals(t.tooling()) && "1.1.4".equals(t.framework()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("兼容矩阵须登记元组 (tooling 1.0.9, framework 1.1.4)"));
+        assertThat(candidate.status())
+                .as("1.0.9 已登记为候选，Maven Central 发布后升格 current")
+                .isEqualTo("candidate");
+    }
+
     // ==================== POM 解析辅助 ====================
 
     /** 从 CWD 向上查找 Tooling 根 pom（兼顾 mvn 模块目录与 IDE 工作区）。 */
