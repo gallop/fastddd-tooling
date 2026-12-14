@@ -12,6 +12,27 @@
 
 ## [未发布]
 
+## [1.0.9] - 未发布
+
+候选版本，配套 Framework 1.1.4（已在 Maven Central）。1.0.9 发布到 Maven Central 之后，本条改成发布日期，
+并补上发布链和配套实证。
+
+### 升级注意
+
+- **上下文的接口路径变了。** 名字以 `s` 结尾的上下文以前多带一个 s（`after_sales` 的 Controller 是
+  `/api/afterSaless`），现在是 `/api/afterSales`；名字不以 `s` 结尾的不变（`order_item` 仍是
+  `/api/orderItems`）。重新生成项目之后，前端、网关里写死的这类路径要跟着改。
+- **三种输入现在让构建失败**，以前能生成、能编译，到启动或使用时才出问题：`init.idStrategy` 只接受 `AUTO`、
+  `ASSIGN_ID`、`INPUT`、`NONE`；启动类的名字不能和上下文生成的任何一个类同名；`init.contexts` 里只差大小写的
+  两个名字算重名。
+- **H2 项目启动时多执行一个脚本。** `-Dinit.databaseType=h2` 生成的项目，开发环境启动时除了 `schema.sql` 还执行
+  `init-data.sql`（登录、权限用的 `sys_*` 表和示例种子数据）。改过这个脚本的文件名或位置时，要同步改
+  `application.yml` 里的 `spring.sql.init.schema-locations`。
+- **`generate-doc`、`generate-code` 只读 JDBC URL 里那个库的表。** 同一台服务器上别的库的表不再出现在文档里；
+  系统表按所在的库和 schema 判断，不再按表名前缀（`sys_user` 这类业务表现在会写进文档、参与生成）。
+- **SQL Server 的 JDBC URL 要写 `databaseName`**，并带上 `encrypt=false` 或 `trustServerCertificate=true`。
+  不写 `databaseName` 时连接落在系统库 `master`，那里没有业务表。
+
 ### 修复
 
 - `init-project` 生成的 `init-data.sql` 只能在 MySQL 上执行。`sys_user_role`、`sys_role_permission`、`sys_audit_log`
@@ -96,6 +117,15 @@
   这几个库由 import 的 `fastddd-bom` 带上来、不用声明，但生成的 POM 以 `spring-boot-starter-parent` 为 parent、没有
   import 任何 BOM，项目实际解析到的是 Boot 3.5.16 自带的 Jackson 2.21.4 和 Log4j2 2.24.3，这两个版本带已知高危漏洞。
   Netty 没有钉：生成的项目没有依赖会带入 Netty。
+
+### 已知问题
+
+- SQL Server 上表和列的注释读不出来：`generate-doc` 的文档和 `generate-code` 生成的
+  `@Schema(description = …)` 都是空的。文档里的类型显示也没有处理（`nvarchar(2147483647)`、`timestamp(8)`）。
+- `generate-code`：SQL Server 的 `sql_variant` 列生成的字段是 `Object`；空间类型（`GEOMETRY`、`GEOGRAPHY`）
+  和 Oracle 没有实测。
+- 框架自动建 `sys_audit_log` 的语句是 MySQL 方言，在 H2 上执行失败，DEBUG 日志里有一条
+  `sys_audit_log 表已存在或自动创建失败`。`init-project` 生成的 `init-data.sql` 已经建了这张表，不影响使用。
 
 ## [1.0.8] - 2026-12-10
 

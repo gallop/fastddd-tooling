@@ -12,6 +12,34 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
 
 ## [Unreleased]
 
+## [1.0.9] - unreleased
+
+Release candidate, pairing Framework 1.1.4 (on Maven Central). This entry moves to the release
+date once 1.0.9 is published to Maven Central, together with the release chain and the
+certification evidence.
+
+### Upgrade notes
+
+- **Controller paths of contexts changed.** A context whose name ends in `s` used to get a second `s`
+  (the controller of `after_sales` was `/api/afterSaless`); it is `/api/afterSales` now. Names that do
+  not end in `s` are unchanged (`order_item` is still `/api/orderItems`). After a project is
+  generated again, paths of this kind that are hard-coded in front ends or gateways have to follow.
+- **Three inputs fail the build now.** They used to generate and compile, and went wrong at startup or
+  in use: `init.idStrategy` accepts `AUTO`, `ASSIGN_ID`, `INPUT` and `NONE` only; the startup class must
+  not have the same name as any class a context generates; two names in `init.contexts` that differ
+  only in case count as duplicates.
+- **H2 projects run one more script at startup.** In a project generated with `-Dinit.databaseType=h2`,
+  the development profile runs `init-data.sql` besides `schema.sql` (the `sys_*` tables used for
+  sign-in and permissions, and the sample seed rows). When the name or the location of that script is
+  changed, `spring.sql.init.schema-locations` in `application.yml` has to be changed with it.
+- **`generate-doc` and `generate-code` read the tables of the database named in the JDBC URL only.**
+  Tables of other databases on the same server no longer show up in a document; system tables are
+  recognised by the database and schema they live in, no longer by a name prefix (business tables
+  such as `sys_user` are documented and generated now).
+- **A SQL Server JDBC URL has to name the database** and to carry `encrypt=false` or
+  `trustServerCertificate=true`. Without `databaseName` the connection lands in the system database
+  `master`, which has no business tables.
+
 ### Fixed
 
 - The `init-data.sql` that `init-project` generates could only run on MySQL. `sys_user_role`, `sys_role_permission`
@@ -124,6 +152,17 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
   POM inherits from `spring-boot-starter-parent` and imports no BOM, so such projects resolved Boot 3.5.16's Jackson 2.21.4
   and Log4j2 2.24.3, which carry known high-severity vulnerabilities. Netty is not pinned: no dependency of a generated
   project brings it in.
+
+### Known issues
+
+- On SQL Server, table and column comments cannot be read: they are empty in `generate-doc` documents and in
+  the `@Schema(description = …)` of generated code. The way types are shown in documents is unchanged
+  (`nvarchar(2147483647)`, `timestamp(8)`).
+- `generate-code`: a SQL Server `sql_variant` column becomes an `Object` field. Spatial types (`GEOMETRY`,
+  `GEOGRAPHY`) and Oracle were not tested.
+- The framework's statement that creates `sys_audit_log` automatically is MySQL dialect and fails on H2
+  (a DEBUG line `sys_audit_log 表已存在或自动创建失败`). The `init-data.sql` written by `init-project`
+  creates the table, so nothing is lost.
 
 ## [1.0.8] - 2026-12-10
 
