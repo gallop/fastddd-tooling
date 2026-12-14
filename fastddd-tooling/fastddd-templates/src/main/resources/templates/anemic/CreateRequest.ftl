@@ -8,7 +8,7 @@ package ${dtoPackage};
 <#assign useJavaTime = false>
 <#assign useBigDecimal = false>
 <#list table.columns as column>
-    <#if column.javaType?contains('LocalDateTime') || column.javaType?contains('LocalDate') || column.javaType?contains('LocalTime')>
+    <#if column.javaType?contains('LocalDateTime') || column.javaType?contains('LocalDate') || column.javaType?contains('LocalTime') || column.javaType?contains('OffsetDateTime') || column.javaType?contains('OffsetTime')>
         <#assign useJavaTime = true>
     </#if>
     <#if column.javaType?contains('BigDecimal')>

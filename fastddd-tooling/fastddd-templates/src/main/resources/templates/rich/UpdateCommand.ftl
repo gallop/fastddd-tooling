@@ -7,7 +7,7 @@ import com.gallop.fastddd.application.command.Command;
 <#-- 自动检测是否需要 java.time 导入 -->
 <#assign useJavaTime = false>
 <#list table.columns as column>
-    <#if column.javaType?contains('LocalDateTime') || column.javaType?contains('LocalDate') || column.javaType?contains('LocalTime')>
+    <#if column.javaType?contains('LocalDateTime') || column.javaType?contains('LocalDate') || column.javaType?contains('LocalTime') || column.javaType?contains('OffsetDateTime') || column.javaType?contains('OffsetTime')>
         <#assign useJavaTime = true>
         <#break>
     </#if>

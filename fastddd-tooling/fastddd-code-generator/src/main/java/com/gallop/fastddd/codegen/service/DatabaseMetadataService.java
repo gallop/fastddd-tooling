@@ -26,6 +26,16 @@ import java.util.*;
 @RequiredArgsConstructor
 public class DatabaseMetadataService implements DatabaseIntrospector {
 
+    /**
+     * SQL Server 的 datetimeoffset 列。mssql-jdbc 不报 JDBC 标准的 TIMESTAMP_WITH_TIMEZONE，报的是它自己的类型码
+     * （microsoft.sql.Types.DATETIMEOFFSET）；驱动不是本模块的编译期依赖，所以写数值。
+     */
+    private static final int MSSQL_DATETIMEOFFSET = -155;
+    /**
+     * SQL Server 的 ntext、xml 列（microsoft.sql.Types.NTEXT），同样不是 JDBC 标准的类型码。
+     */
+    private static final int MSSQL_NTEXT = -16;
+
     private final DatabaseConfig databaseConfig;
     private final Map<Integer, String> jdbcTypeToJavaType = new HashMap<>();
 
@@ -55,6 +65,16 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
         jdbcTypeToJavaType.put(Types.TIMESTAMP, "LocalDateTime");
         jdbcTypeToJavaType.put(Types.BLOB, "byte[]");
         jdbcTypeToJavaType.put(Types.CLOB, "String");
+        // 国家字符集类型和带时区的时间：JDBC 标准的类型码
+        jdbcTypeToJavaType.put(Types.NVARCHAR, "String");
+        jdbcTypeToJavaType.put(Types.NCHAR, "String");
+        jdbcTypeToJavaType.put(Types.LONGNVARCHAR, "String");
+        jdbcTypeToJavaType.put(Types.NCLOB, "String");
+        jdbcTypeToJavaType.put(Types.TIMESTAMP_WITH_TIMEZONE, "OffsetDateTime");
+        jdbcTypeToJavaType.put(Types.TIME_WITH_TIMEZONE, "OffsetTime");
+        // SQL Server 驱动自报的类型码：datetimeoffset、ntext、xml 列
+        jdbcTypeToJavaType.put(MSSQL_DATETIMEOFFSET, "OffsetDateTime");
+        jdbcTypeToJavaType.put(MSSQL_NTEXT, "String");
     }
 
     /**

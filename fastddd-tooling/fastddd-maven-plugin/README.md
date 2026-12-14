@@ -206,6 +206,8 @@ mvn fastddd:generate-doc \
 - SQL Server 2012+
 - H2 Database
 
+A SQL Server URL has to name the database and to carry `encrypt=false` or `trustServerCertificate=true`, for example `jdbc:sqlserver://localhost:1433;databaseName=shop;encrypt=false`. Without `databaseName` the connection lands in the system database `master`; without `encrypt` the driver encrypts by default and a server with a self-signed certificate cannot be reached.
+
 ### JDBC Drivers
 
 The plugin bundles the JDBC drivers for MySQL, PostgreSQL, Oracle and SQL Server, so no extra dependency is needed for them. `driverClassName` is optional: when it is not set, the driver is detected from the JDBC URL (`jdbc:mysql:`, `jdbc:postgresql:`, `jdbc:oracle:`, `jdbc:sqlserver:`, `jdbc:h2:`).

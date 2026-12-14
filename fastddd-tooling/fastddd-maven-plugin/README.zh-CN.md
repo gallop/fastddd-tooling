@@ -206,6 +206,8 @@ mvn fastddd:generate-doc \
 - SQL Server 2012+
 - H2 Database
 
+SQL Server 的 JDBC URL 要写 `databaseName`，并带上 `encrypt=false` 或 `trustServerCertificate=true`，例如`jdbc:sqlserver://localhost:1433;databaseName=shop;encrypt=false`。不写 `databaseName` 时连到的是系统库 `master`；不带 `encrypt` 时驱动默认加密连接，服务器用自签名证书时连不上。
+
 ### JDBC 驱动
 
 插件自带 MySQL、PostgreSQL、Oracle、SQL Server 的 JDBC 驱动，使用这几个数据库不需要额外加依赖。`driverClassName` 是可选参数：不设置时按 JDBC URL 自动检测驱动（`jdbc:mysql:`、`jdbc:postgresql:`、`jdbc:oracle:`、`jdbc:sqlserver:`、`jdbc:h2:`）。

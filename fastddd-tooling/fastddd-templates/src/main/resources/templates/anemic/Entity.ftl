@@ -6,22 +6,21 @@ package ${entityPackage};
 <#assign useMyBatisPlus = useMyBatisPlus!true>
 <#assign idStrategy = idStrategy!"AUTO">
 
-<#-- 自动检测是否需要 java.time / java.math 导入 -->
-<#assign useJavaTime = false>
+<#-- 自动检测要 import 哪些 java.time、java.math 类型（依据实际列类型，逐个 import，缺一即编译失败） -->
+<#assign javaTimeTypes = ['LocalDate', 'LocalDateTime', 'LocalTime', 'OffsetDateTime', 'OffsetTime']>
 <#assign useBigDecimal = false>
 <#list table.columns as column>
-    <#if column.javaType?contains('LocalDateTime') || column.javaType?contains('LocalDate') || column.javaType?contains('LocalTime')>
-        <#assign useJavaTime = true>
-    </#if>
     <#if column.javaType?contains('BigDecimal')>
         <#assign useBigDecimal = true>
     </#if>
 </#list>
 
 <#-- 导入必要的类 -->
-<#if useJavaTime>
-import java.time.LocalDateTime;
-</#if>
+<#list javaTimeTypes as javaTimeType>
+    <#if table.columns?filter(column -> column.javaType == javaTimeType)?has_content>
+import java.time.${javaTimeType};
+    </#if>
+</#list>
 <#if useBigDecimal>
 import java.math.BigDecimal;
 </#if>
