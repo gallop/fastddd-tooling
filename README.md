@@ -83,7 +83,7 @@ Key parameters:
 |---|---|---|
 | `init.modelType` | `ANEMIC` | Domain model type: `ANEMIC` (PO + Service + Controller) or `RICH` (four-layer DDD, recommended for complex domains) |
 | `init.databaseType` | `mysql` | Database type: `mysql` / `postgresql` / `h2` |
-| `init.contexts` | (none) | Comma-separated bounded-context names, `snake_case` only (RICH mode only); generates the four-layer scaffolding per context. The startup class takes its name from `init.artifactId` and must not have the same name as any class a context generates, otherwise the build fails |
+| `init.contexts` | (none) | Comma-separated bounded-context names, `snake_case` only (RICH mode only); generates the four-layer scaffolding per context. The startup class takes its name from `init.artifactId` and must not have the same name as any class a context generates, otherwise the build fails; two context names that differ only in case count as duplicates
 | `init.enableSecurity` | `false` | Generate the Security SPI skeleton (`AppIdentityService`) |
 | `init.enableEvent` | `false` | Enable the event module dependency + aggregate-root event publishing |
 | `init.enableCache` / `init.enableSearch` / `init.enableMonitor` | `false` | Optional capability modules |

@@ -83,7 +83,7 @@ shop/
 |---|---|---|
 | `init.modelType` | `ANEMIC` | 领域模型类型：`ANEMIC`（PO + Service + Controller）或 `RICH`（DDD 四层，复杂业务推荐） |
 | `init.databaseType` | `mysql` | 数据库类型：`mysql` / `postgresql` / `h2` |
-| `init.contexts` | （无） | 逗号分隔的限界上下文名，仅 `snake_case`（仅 RICH 模式生效）；按上下文生成四层脚手架。启动类按 `init.artifactId` 取名，不能与上下文生成的任何类同名，否则构建失败 |
+| `init.contexts` | （无） | 逗号分隔的限界上下文名，仅 `snake_case`（仅 RICH 模式生效）；按上下文生成四层脚手架。启动类按 `init.artifactId` 取名，不能与上下文生成的任何类同名，否则构建失败；只差大小写的两个上下文名也算重名
 | `init.enableSecurity` | `false` | 生成 Security SPI 骨架（`AppIdentityService`） |
 | `init.enableEvent` | `false` | 启用事件模块依赖 + 聚合根事件发布代码 |
 | `init.enableCache` / `init.enableSearch` / `init.enableMonitor` | `false` | 可选能力模块 |
