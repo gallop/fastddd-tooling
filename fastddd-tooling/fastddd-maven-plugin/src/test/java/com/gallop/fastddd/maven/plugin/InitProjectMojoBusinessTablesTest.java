@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -64,6 +65,27 @@ class InitProjectMojoBusinessTablesTest {
     }
 
     @Test
+    void h2ProjectRunsTheInitScriptAtStartupSoThePermissionTablesExist() throws Exception {
+        Path h2 = generate("H2", "product", "t_", "h2");
+        assertTrue(Files.readString(h2.resolve("src/main/resources/application.yml"))
+                        .contains("schema-locations: classpath:schema.sql,classpath:init-data.sql"),
+                "开发环境连 H2 时，Spring Boot 启动时要执行 schema.sql 和 init-data.sql（登录用的 sys_* 表在后者里）");
+
+        Path noContexts = generate("H2", "", "t_", "h2-no-contexts");
+        assertFalse(Files.exists(noContexts.resolve("src/main/resources/schema.sql")), "没有上下文时没有 schema.sql");
+        assertTrue(Files.readString(noContexts.resolve("src/main/resources/application.yml"))
+                        .contains("schema-locations: classpath:init-data.sql"),
+                "没有 schema.sql 时只执行 init-data.sql，不能引用一个不存在的脚本");
+
+        for (String managed : new String[] {"MYSQL", "POSTGRESQL"}) {
+            String yml = Files.readString(
+                    generate(managed, "product", "t_", managed.toLowerCase(Locale.ROOT))
+                            .resolve("src/main/resources/application.yml"));
+            assertFalse(yml.contains("schema-locations"), "自己管理的数据库不在启动时建表: " + yml);
+        }
+    }
+
+    @Test
     void tablePrefixParameterIsAppliedToTheBusinessTables() throws Exception {
         Path project = generate("H2", "product", "app_");
 
@@ -90,6 +112,13 @@ class InitProjectMojoBusinessTablesTest {
     }
 
     private Path generate(String databaseType, String contexts, String tablePrefix) throws Exception {
+        return generate(databaseType, contexts, tablePrefix, "out");
+    }
+
+    /** 一个测试里生成几个项目时，各用各的输出目录（目标目录已存在时构建失败）。 */
+    private Path generate(String databaseType, String contexts, String tablePrefix, String outputDirName)
+            throws Exception {
+        Path outputDir = Files.createDirectories(tempDir.resolve(outputDirName));
         InitProjectMojo mojo = new InitProjectMojo();
         RecordingLog log = new RecordingLog();
         mojo.setLog(log);
@@ -102,8 +131,8 @@ class InitProjectMojoBusinessTablesTest {
         MojoFields.set(mojo, "databaseType", databaseType);
         MojoFields.set(mojo, "contexts", contexts);
         MojoFields.set(mojo, "tablePrefix", tablePrefix);
-        MojoFields.set(mojo, "outputDir", tempDir.toFile());
+        MojoFields.set(mojo, "outputDir", outputDir.toFile());
         mojo.execute();
-        return tempDir.resolve("biz-app");
+        return outputDir.resolve("biz-app");
     }
 }

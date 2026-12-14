@@ -49,6 +49,12 @@ spring:
     h2:
       console:
         enabled: true
+<#if devDatabaseEmbedded!false>
+  # ${msg.proj.appYml.sqlInitNote}
+  sql:
+    init:
+      schema-locations: <#if (businessTables![])?has_content>classpath:schema.sql,</#if>classpath:init-data.sql
+</#if>
 </#if>
 
 # ${msg.proj.appYml.mybatisPlusNote}
