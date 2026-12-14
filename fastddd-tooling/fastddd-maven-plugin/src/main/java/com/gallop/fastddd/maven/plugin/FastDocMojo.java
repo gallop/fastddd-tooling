@@ -205,6 +205,7 @@ public class FastDocMojo extends AbstractMojo {
             message.append("：这个库里没有业务表");
         }
         return message.append("。系统库、系统 schema 里的表默认不写进文档，需要时加 -Dfastdoc.includeSystemTables=true")
+                .append(JdbcUrls.missingDatabaseNameHint(url))
                 .toString();
     }
 

@@ -147,7 +147,7 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
 | description | String | No | - | Document description |
 | author | String | No | FastDoc | Document author |
 | version | String | No | 1.0.0 | Document version |
-| includeSystemTables | Boolean | No | false | Whether to also document tables kept in system databases and system schemas (recognised by location, not by table name) |
+| includeSystemTables | Boolean | No | false | Whether to also document tables kept in system databases and system schemas (recognised by location, not by table name; on SQL Server this includes the system databases and the `sys` schema of every user database) |
 | tablePattern | String | No | - | Table name filter: JDBC wildcards (`%` any number of characters, `_` one character), comma-separated |
 | generateSeparateTableDocs | Boolean | No | false | Whether to generate separate per-table documents |
 

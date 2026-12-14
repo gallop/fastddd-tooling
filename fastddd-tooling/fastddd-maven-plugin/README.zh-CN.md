@@ -67,7 +67,7 @@ mvn fastddd:generate-doc \
 |------|------|--------|
 | `codegen.driverClassName` | 数据库驱动类名。可选：不设置时按 JDBC URL 自动检测（见下文“支持的数据库”） | 按 URL 检测 |
 | `codegen.outputDir` | 输出目录 | `target/generated-sources/fastddd` |
-| `codegen.tables` | 要生成的表的真实表名（逗号分隔）。`tablePrefix` **不会**被拼到这些表名前面 | 当前库的所有表；URL 里没有写库名时是能看到的全部表 |
+| `codegen.tables` | 要生成的表的真实表名（逗号分隔）。`tablePrefix` **不会**被拼到这些表名前面 | 当前库的表，系统库、系统 schema 里的除外（SQL Server 每个用户库自带的 `sys` schema 里的表也不生成）；URL 里没有写库名时是能看到的全部表 |
 | `codegen.tablePrefix` | 从表名推导生成的类名时去掉的前缀；不会补到 `tables` 的取值上 | 无 |
 | `codegen.generateEntity` | 是否生成实体类 | `true` |
 | `codegen.generateRepository` | 是否生成Repository接口 | `true` |
@@ -105,7 +105,7 @@ mvn fastddd:generate-doc \
 | `fastdoc.driverClassName` | 数据库驱动类名。可选：不设置时按 JDBC URL 自动检测 | 按 URL 检测 |
 | `fastdoc.outputDir` | 输出目录 | `target/fastdoc` |
 | `fastdoc.format` | 输出格式 | `both` |
-| `fastdoc.includeSystemTables` | 是否把系统库、系统 schema 里的表（如 MySQL 的 `mysql` 库、PostgreSQL 的 `pg_catalog`）也写进文档。系统表按表所在的库和 schema 判断，不看表名，`sys_user` 这类表照常生成 | `false` |
+| `fastdoc.includeSystemTables` | 是否把系统库、系统 schema 里的表（如 MySQL 的 `mysql` 库、PostgreSQL 的 `pg_catalog`、SQL Server 用户库的 `sys`）也写进文档。系统表按表所在的库和 schema 判断，不看表名，`sys_user` 这类表照常生成 | `false` |
 | `fastdoc.tablePattern` | 只写表名匹配的表：JDBC 通配符（`%` 任意多个字符，`_` 单个字符），逗号分隔多个模式，如 `t_order%,sys_user`。不设置时写当前库的全部业务表 | 无 |
 | `fastdoc.generateSeparateTableDocs` | 是否生成单独的表文档 | `true` |
 | `fastdoc.title` | 文档标题 | 项目名称 + " 数据库文档" |
@@ -196,7 +196,7 @@ mvn fastddd:generate-doc \
   -Dfastdoc.author=gallop
 ```
 
-> **说明**：`generate-doc` 只写 JDBC URL 里那个库的表，同一台服务器上别的库的表不会混进来。URL 里没有写库名时不限库，读到的是能看到的全部表（系统库、系统 schema 里的除外）。一张表都没有时打一条 WARNING，构建仍然成功。
+> **说明**：`generate-doc` 只写 JDBC URL 里那个库的表，同一台服务器上别的库的表不会混进来。URL 里没有写库名时不限库，读到的是能看到的全部表（系统库、系统 schema 里的除外）。SQL Server 的每个用户库都自带 `sys` schema 里的系统表（如 `trace_xe_action_map`），同样不写。SQL Server 的 URL 要写 `databaseName`：不写时连到的是系统库 `master`，一张业务表都读不到。一张表都没有时打一条 WARNING，构建仍然成功。
 
 ## 支持的数据库
 
@@ -205,6 +205,8 @@ mvn fastddd:generate-doc \
 - Oracle 11g+
 - SQL Server 2012+
 - H2 Database
+
+SQL Server 的 JDBC URL 要写 `databaseName`，并带上 `encrypt=false` 或 `trustServerCertificate=true`，例如`jdbc:sqlserver://localhost:1433;databaseName=shop;encrypt=false`。不写 `databaseName` 时连到的是系统库 `master`；不带 `encrypt` 时驱动默认加密连接，服务器用自签名证书时连不上。
 
 ### JDBC 驱动
 

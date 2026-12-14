@@ -36,6 +36,27 @@ for business-system upgrade steps, follow the upgrade guide of the Framework Com
   overwriting the earlier one.
 - The generated README called `AUTO` the default id strategy; the default is `ASSIGN_ID`. The table no longer
   marks it as the default.
+- The type mapping of `generate-code` was incomplete. On SQL Server, `nvarchar`, `nchar`, `nvarchar(max)`, `ntext` and
+  `xml` columns became `Object` fields, and so did `datetimeoffset`, which carries a time zone (measured on SQL Server
+  2019). The first five are `String` now and `datetimeoffset` is `OffsetDateTime`. The table gained the JDBC type
+  codes for national character and zoned date-time types and the two codes the SQL Server driver reports on its own
+  (`datetimeoffset` is not reported as `TIMESTAMP_WITH_TIMEZONE`). `sql_variant` columns are still `Object`.
+- The ANEMIC entity template imported `java.time.LocalDateTime` only: with a `date` or `time` column the generated
+  `LocalDate` / `LocalTime` field had no import and the code did not compile. Every java.time type in use is imported now.
+- `generate-doc` failed on every SQL Server connection with
+  `FastDoc文档生成失败: 提取数据库文档元数据失败: The result set is closed.`. The table list was read
+  table by table while each table was extracted, and extracting a table reads the table list again; the SQL
+  Server driver reuses that statement, so the outer table list was closed. The table list is now read
+  completely before the tables are extracted one by one.
+- `generate-code` generated code for system tables on SQL Server. Every user database keeps system tables in
+  its `sys` schema (`trace_xe_action_map`, `trace_xe_event_map`); without `codegen.tables` each of them got
+  a set of `TraceXeActionMap…` files, and the message about a missing table counted them in
+  "N tables in this database". `generate-doc` and `generate-code` now recognise system tables by the same
+  rule: tables in the `sys` schema are system tables; a table named in `-Dcodegen.tables=` is still generated.
+- When a SQL Server URL names no `databaseName`, the connection lands in the system database `master`.
+  Tables in `master`, `model`, `msdb` and `tempdb` are now treated as system tables. When both goals find no
+  business table and the URL names no `databaseName`, the WARNING says to add `databaseName=<database>`.
+  A database called `master` on another database product is not affected.
 - `init-project` fails the build before generating anything when the startup class would have the same name as a
   class that a context generates. With `-Dinit.artifactId=return-request-service -Dinit.contexts=return_request`
   such a project built fine and failed at startup with `ConflictingBeanDefinitionException`: the startup class and
