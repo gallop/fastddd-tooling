@@ -26,6 +26,16 @@ import java.util.*;
 @RequiredArgsConstructor
 public class DatabaseMetadataService implements DatabaseIntrospector {
 
+    /**
+     * SQL Server 的 datetimeoffset 列。mssql-jdbc 不报 JDBC 标准的 TIMESTAMP_WITH_TIMEZONE，报的是它自己的类型码
+     * （microsoft.sql.Types.DATETIMEOFFSET）；驱动不是本模块的编译期依赖，所以写数值。
+     */
+    private static final int MSSQL_DATETIMEOFFSET = -155;
+    /**
+     * SQL Server 的 ntext、xml 列（microsoft.sql.Types.NTEXT），同样不是 JDBC 标准的类型码。
+     */
+    private static final int MSSQL_NTEXT = -16;
+
     private final DatabaseConfig databaseConfig;
     private final Map<Integer, String> jdbcTypeToJavaType = new HashMap<>();
 
@@ -55,6 +65,16 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
         jdbcTypeToJavaType.put(Types.TIMESTAMP, "LocalDateTime");
         jdbcTypeToJavaType.put(Types.BLOB, "byte[]");
         jdbcTypeToJavaType.put(Types.CLOB, "String");
+        // 国家字符集类型和带时区的时间：JDBC 标准的类型码
+        jdbcTypeToJavaType.put(Types.NVARCHAR, "String");
+        jdbcTypeToJavaType.put(Types.NCHAR, "String");
+        jdbcTypeToJavaType.put(Types.LONGNVARCHAR, "String");
+        jdbcTypeToJavaType.put(Types.NCLOB, "String");
+        jdbcTypeToJavaType.put(Types.TIMESTAMP_WITH_TIMEZONE, "OffsetDateTime");
+        jdbcTypeToJavaType.put(Types.TIME_WITH_TIMEZONE, "OffsetTime");
+        // SQL Server 驱动自报的类型码：datetimeoffset、ntext、xml 列
+        jdbcTypeToJavaType.put(MSSQL_DATETIMEOFFSET, "OffsetDateTime");
+        jdbcTypeToJavaType.put(MSSQL_NTEXT, "String");
     }
 
     /**
@@ -108,8 +128,16 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
             // 获取所有表
             // 对于 MySQL: catalog 是数据库名, schema 通常为 null
             // 对于 PostgreSQL: schema 是模式名
+            String databaseProductName = metaData.getDatabaseProductName();
             try (ResultSet rs = metaData.getTables(catalog, schema, "%", new String[]{"TABLE"})) {
                 while (rs.next()) {
+                    // 系统表不生成代码：只看所在的库和 schema，不看表名。SQL Server 的每个用户库都自带
+                    // sys schema 里的系统表，MySQL 的 URL 不写库名时会读到系统库里的表
+                    if (isSystemTable(rs.getString("TABLE_CAT"), rs.getString("TABLE_SCHEM"), catalog, schema,
+                            databaseProductName)) {
+                        continue;
+                    }
+
                     String tableName = rs.getString("TABLE_NAME");
                     String tableComment = rs.getString("REMARKS");
                     
@@ -257,5 +285,68 @@ public class DatabaseMetadataService implements DatabaseIntrospector {
                 }
             }
         }
+    }
+
+    // ==================== 系统表 ====================
+
+    /** 连接所在的库之外、用来存放系统对象的库（小写）：MySQL 的系统库。 */
+    private static final Set<String> SYSTEM_CATALOGS = Set.of(
+            "information_schema", "mysql", "performance_schema", "sys");
+
+    /**
+     * SQL Server 的系统库（小写）。不带 {@code databaseName} 连上去时连接就落在 {@code master} 里，
+     * 所以这几个库即使是连接所在的库也算系统库。别的数据库里叫 master、model 的是普通库，按产品名区分。
+     */
+    private static final Set<String> SQL_SERVER_SYSTEM_DATABASES = Set.of("master", "model", "msdb", "tempdb");
+
+    /** 连接所在的 schema 之外、用来存放系统对象的 schema（小写）。PostgreSQL 的系统 schema 都以 pg_ 开头，另按前缀判断。 */
+    private static final Set<String> SYSTEM_SCHEMAS = Set.of(
+            "information_schema", "sys", "system", "pg_catalog", "ctxsys", "mdsys", "xdb", "wmsys", "outln", "audsys");
+
+    /**
+     * 判断一张表是不是系统表：只看它所在的库和 schema，不看表名。
+     *
+     * <p>业务表的表名同样可能以 sys、user_ 这类前缀开头，按表名前缀判断会把 sys_user 这样的表漏掉。
+     * MySQL 的系统表在 mysql 等系统库里，PostgreSQL、SQL Server 的在 pg_catalog、sys 等 schema 里
+     * （SQL Server 的每个用户库都自带 sys schema 里的系统表），看所在位置才准。读表时使用的 catalog、schema
+     * 不算系统库：显式配置了就是为了读它。例外是 SQL Server 的系统库：URL 里不写 databaseName 时，
+     * 连接落在 master 里，那里只有系统表。只对「生成全部的表」生效，{@code codegen.tables} 点名要的表照常生成。</p>
+     *
+     * <p>{@code generate-doc}（{@code FastDocService}）用的是同一条规则；两个模块之间没有依赖，
+     * 各留一份，改这里时也要改那里。</p>
+     *
+     * @param tableCatalog        表所在的库
+     * @param tableSchema         表所在的 schema
+     * @param currentCatalog      读表时使用的库
+     * @param currentSchema       读表时使用的 schema
+     * @param databaseProductName 数据库产品名（{@code DatabaseMetaData#getDatabaseProductName()}）
+     * @return 是否为系统表
+     */
+    private static boolean isSystemTable(String tableCatalog, String tableSchema,
+                                         String currentCatalog, String currentSchema, String databaseProductName) {
+        if (tableCatalog != null) {
+            String catalog = tableCatalog.toLowerCase(Locale.ROOT);
+            if (SQL_SERVER_SYSTEM_DATABASES.contains(catalog) && isSqlServer(databaseProductName)) {
+                return true;
+            }
+            if (!isSame(tableCatalog, currentCatalog) && SYSTEM_CATALOGS.contains(catalog)) {
+                return true;
+            }
+        }
+        return !isSame(tableSchema, currentSchema) && tableSchema != null && isSystemSchema(tableSchema);
+    }
+
+    private static boolean isSystemSchema(String schema) {
+        String lower = schema.toLowerCase(Locale.ROOT);
+        return lower.startsWith("pg_") || SYSTEM_SCHEMAS.contains(lower);
+    }
+
+    private static boolean isSqlServer(String databaseProductName) {
+        return databaseProductName != null
+                && databaseProductName.toLowerCase(Locale.ROOT).contains("sql server");
+    }
+
+    private static boolean isSame(String one, String other) {
+        return one == null ? other == null : one.equalsIgnoreCase(other);
     }
 }

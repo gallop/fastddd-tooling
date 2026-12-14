@@ -32,6 +32,11 @@ import java.util.regex.Pattern;
  * 读表方法按传入的 catalog / schema 参数过滤，传 null 表示不限，与真实驱动的约定一致；
  * 连接的当前库由 {@link #connectsTo} 指定（缺省 {@link #DEFAULT_CATALOG}，JDBC URL 里没有库名时是 {@link #NO_DATABASE}）。</p>
  *
+ * <p>读表清单（{@code getTables}）按 SQL Server 驱动的行为来：驱动复用读表清单的语句，再读一次，
+ * 上一次读出的结果集就被关掉了（之后 {@code next()} 报「结果集已关闭」）。这是几个支持的驱动里最严格的一个，
+ * 按它来写，读表代码如果在遍历表清单的途中又去读表清单，测试就会失败。{@link #getDatabaseProductName()}
+ * 缺省是 {@link #DEFAULT_PRODUCT}，用 {@link #product} 换成别的数据库。</p>
+ *
  * @author gallop
  * @since 1.0.8
  */
@@ -42,6 +47,20 @@ public final class CannedMetadataDriver implements Driver {
 
     /** 测试里传给 Mojo 的 JDBC URL（不会发起任何网络连接）。 */
     public static final String URL = URL_PREFIX + "//127.0.0.1:1/canned_db";
+
+    private static final String SQL_SERVER_TEST_HOST = "canned.invalid";
+
+    /**
+     * SQL Server 形态、没有写 {@code databaseName} 的 JDBC URL，同样由本驱动应答（主机名是测试专用的占位）。
+     * 只有这个主机名会被接受，写成别的 SQL Server 地址的 URL 仍然落到真实驱动上。
+     */
+    public static final String SQL_SERVER_URL = "jdbc:sqlserver://" + SQL_SERVER_TEST_HOST + ":1433;encrypt=false";
+
+    /** 缺省的数据库产品名，即 {@code DatabaseMetaData#getDatabaseProductName()} 的缺省返回值。 */
+    public static final String DEFAULT_PRODUCT = "CannedDB";
+
+    /** SQL Server 驱动报告的数据库产品名。 */
+    public static final String SQL_SERVER = "Microsoft SQL Server";
 
     /** 默认的当前库：预置表缺省归属它，{@code Connection#getCatalog()} 缺省返回它。 */
     public static final String DEFAULT_CATALOG = "canned_db";
@@ -59,6 +78,9 @@ public final class CannedMetadataDriver implements Driver {
     private static final CannedMetadataDriver INSTANCE = new CannedMetadataDriver();
     private static volatile List<CannedTable> served = defaultTables();
     private static volatile String currentCatalog = DEFAULT_CATALOG;
+    private static volatile String currentProduct = DEFAULT_PRODUCT;
+    /** 还没有关闭的读表清单结果集；下一次读表清单时把它们关掉（SQL Server 驱动复用语句的行为）。 */
+    private static final List<ResultSetHandler> openTableResults = new ArrayList<>();
 
     static {
         try {
@@ -100,10 +122,17 @@ public final class CannedMetadataDriver implements Driver {
         currentCatalog = catalog;
     }
 
-    /** 恢复默认预置表和默认当前库。 */
+    /** 指定数据库产品名，即 {@code DatabaseMetaData#getDatabaseProductName()} 的返回值；例如 {@link #SQL_SERVER}。 */
+    public static void product(String productName) {
+        currentProduct = productName;
+    }
+
+    /** 恢复默认预置表、默认当前库和默认产品名。 */
     public static void reset() {
         served = defaultTables();
         currentCatalog = DEFAULT_CATALOG;
+        currentProduct = DEFAULT_PRODUCT;
+        openTableResults.clear();
     }
 
     private static List<CannedTable> defaultTables() {
@@ -149,7 +178,7 @@ public final class CannedMetadataDriver implements Driver {
 
     @Override
     public boolean acceptsURL(String url) {
-        return url != null && url.startsWith(URL_PREFIX);
+        return url != null && (url.startsWith(URL_PREFIX) || url.startsWith("jdbc:sqlserver://" + SQL_SERVER_TEST_HOST));
     }
 
     @Override
@@ -192,7 +221,12 @@ public final class CannedMetadataDriver implements Driver {
                                     "TABLE_NAME", table.name(), "TABLE_TYPE", "TABLE", "REMARKS", table.remark()));
                         }
                     }
-                    return resultSet(rows);
+                    // SQL Server 驱动复用读表清单的语句：再读一次，上一次读出的结果集就关掉了
+                    for (ResultSetHandler previous : openTableResults) {
+                        previous.close();
+                    }
+                    openTableResults.clear();
+                    return resultSet(rows, true);
                 }
                 case "getColumns": { // (catalog, schema, tableNamePattern, columnNamePattern)
                     List<Map<String, Object>> rows = new ArrayList<>();
@@ -234,7 +268,7 @@ public final class CannedMetadataDriver implements Driver {
                     return resultSet(rows);
                 }
                 case "getDatabaseProductName":
-                    return "CannedDB";
+                    return currentProduct;
                 case "getDatabaseProductVersion":
                     return "1.0";
                 case "getDriverName":
@@ -252,7 +286,16 @@ public final class CannedMetadataDriver implements Driver {
     }
 
     private static ResultSet resultSet(List<Map<String, Object>> rows) {
-        return newProxy(ResultSet.class, new ResultSetHandler(rows));
+        return resultSet(rows, false);
+    }
+
+    /** {@code tableList=true}：这是读表清单的结果集，记下来，下一次读表清单时它会被关掉。 */
+    private static ResultSet resultSet(List<Map<String, Object>> rows, boolean tableList) {
+        ResultSetHandler handler = new ResultSetHandler(rows);
+        if (tableList) {
+            openTableResults.add(handler);
+        }
+        return newProxy(ResultSet.class, handler);
     }
 
     /** catalog / schema 参数为 null 表示不限；schema 参数按 JDBC 约定是模式（支持 % 和 _）。 */
@@ -348,13 +391,22 @@ public final class CannedMetadataDriver implements Driver {
             this.rows = rows;
         }
 
+        /** 驱动复用语句时被关掉：之后再取下一行就报「结果集已关闭」。 */
+        private void close() {
+            closed = true;
+        }
+
         @Override
-        public Object invoke(Object proxy, Method method, Object[] args) {
+        public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             if (isObjectMethod(method)) {
                 return objectMethod(proxy, method, args);
             }
             switch (method.getName()) {
                 case "next":
+                    if (closed) {
+                        // 与 SQL Server 驱动同一个说法
+                        throw new SQLException("结果集已关闭。");
+                    }
                     return ++cursor < rows.size();
                 case "close":
                     closed = true;

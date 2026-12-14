@@ -147,7 +147,7 @@ FastDocExportService.ExportResult result = exportService.exportDatabaseDoc(
 | description | String | 否 | - | 文档描述 |
 | author | String | 否 | FastDoc | 文档作者 |
 | version | String | 否 | 1.0.0 | 文档版本 |
-| includeSystemTables | Boolean | 否 | false | 是否把系统库、系统 schema 里的表也写进文档（按表所在的库和 schema 判断，不看表名） |
+| includeSystemTables | Boolean | 否 | false | 是否把系统库、系统 schema 里的表也写进文档（按表所在的库和 schema 判断，不看表名；SQL Server 的系统库、用户库 `sys` schema 里的表也算系统表） |
 | tablePattern | String | 否 | - | 表名过滤模式：JDBC 通配符（`%` 任意多个字符，`_` 单个字符），逗号分隔 |
 | generateSeparateTableDocs | Boolean | 否 | false | 是否生成单独的表文档 |
 

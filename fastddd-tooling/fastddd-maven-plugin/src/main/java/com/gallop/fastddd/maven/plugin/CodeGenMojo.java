@@ -331,7 +331,7 @@ public class CodeGenMojo extends AbstractMojo {
         }
 
         if (tableMetadataList.isEmpty()) {
-            getLog().warn("没有找到任何表，跳过代码生成");
+            getLog().warn("没有找到任何表，跳过代码生成" + JdbcUrls.missingDatabaseNameHint(url));
             return;
         }
 
