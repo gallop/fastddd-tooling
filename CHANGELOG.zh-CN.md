@@ -12,10 +12,15 @@
 
 ## [未发布]
 
-## [1.0.9] - 未发布
+## [1.0.9] - 2026-12-14
 
-候选版本，配套 Framework 1.1.4（已在 Maven Central）。1.0.9 发布到 Maven Central 之后，本条改成发布日期，
-并补上发布链和配套实证。
+2026-12-14 发布 Maven Central（git 锚=tag `v1.0.9`），配套 Framework 1.1.4。发布链：GitHub Actions
+Central Release（run 49203486430，`main` = `e787608`；门禁 = Linux 全量测试 350 个，0 失败，4 个按环境
+跳过）→ GPG 签名 bundle → Central Portal 暂存（Portal 校验通过，由维护者点 Publish）→ Publish；
+repo1 同步亲证（2026-12-14 05:13 UTC 起可拉取：11 GAV 共 26 个 jar〔9 主 jar + 9 sources + 8 javadoc〕、
+11 个 pom、37 个签名，pom 和 jar 逐个通过 sha1 校验；用中央仓库上的 1.0.9 按 README 的命令生成项目，
+固定 Framework 1.1.4、Tooling 1.0.9，编译通过；生成的 `init-data.sql` 在 MySQL 上执行成功，建出 9 张表；
+`generate-code`、`generate-doc` 不传 `driverClassName` 连上了 MySQL 并跑完）。
 
 ### 升级注意
 
@@ -107,6 +112,8 @@
   例如 `t_order%,sys_user`。
 - `init-project` 生成的 H2 项目多了 `schema.sql`，启动时自动建出示例业务表；`init-data.sql` 多了业务表的建表语句
   （带 `IF NOT EXISTS`）。示例表只有 `id`、`name`、`status` 和审计列，是为了让生成的项目能直接跑通，要换成自己的表结构。
+- 兼容矩阵：元组 (1.0.9, 1.1.4) 随本次发布升格 current，(1.0.8, 1.1.4) 降为 released；PR 校验改按 (1.0.9, 1.1.4)
+  构建。
 
 ### Security
 
