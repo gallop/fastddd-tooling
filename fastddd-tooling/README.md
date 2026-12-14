@@ -20,7 +20,7 @@ The tooling layer provides developer-productivity tools such as code generation,
 ### Code Generation
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-code \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9:generate-code \
   -Dcodegen.url=jdbc:mysql://localhost:3306/your_db \
   -Dcodegen.username=root \
   -Dcodegen.password=123456 \
@@ -31,7 +31,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-code \
 ### Database Documentation Generation
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-doc \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9:generate-doc \
   -Dfastdoc.url=jdbc:mysql://localhost:3306/your_db \
   -Dfastdoc.username=root \
   -Dfastdoc.password=123456 \
@@ -44,7 +44,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-doc \
 mvn archetype:generate \
   -DarchetypeGroupId=io.github.gallop.fastddd \
   -DarchetypeArtifactId=fastddd-project-archetype \
-  -DarchetypeVersion=1.0.8 \
+  -DarchetypeVersion=1.0.9 \
   -DgroupId=com.example \
   -DartifactId=my-project \
   -Dversion=1.0.0-SNAPSHOT

@@ -1,12 +1,12 @@
 # FastDDD Tooling Community
 
-![Version](https://img.shields.io/badge/version-1.0.8-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
+![Version](https://img.shields.io/badge/version-1.0.9-blue) ![JDK](https://img.shields.io/badge/JDK-21-orange) ![License](https://img.shields.io/badge/license-Apache--2.0-green)
 
 **English** | [简体中文](README.zh-CN.md)
 
 FastDDD Tooling Community is the development-time toolchain of FastDDD: a stable Tooling API, code and document generation engines, project templates, and Maven plugins for project initialization and code generation. It depends on FastDDD Framework Community and does not depend on FastDDD Studio Pro.
 
-> **Status: 1.0.8 released** (2026-12-10, Maven Central) — pairing Framework **1.1.4**. Tooling and Framework versions evolve independently; valid combinations are governed by the in-repo compatibility matrix.
+> **Status: 1.0.9 release candidate** — pairing Framework **1.1.4** (on Maven Central). 1.0.9 itself is not on Maven Central yet; until it is published, keep using 1.0.8. Tooling and Framework versions evolve independently; valid combinations are governed by the in-repo compatibility matrix.
 
 ## Features
 
@@ -37,7 +37,7 @@ FastDDD Tooling Community is the development-time toolchain of FastDDD: a stable
 Prerequisites: **JDK 21**. Both Tooling and the FastDDD Framework are published on Maven Central under `io.github.gallop.fastddd` — scaffold a project in one command:
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:init-project \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9:init-project \
   -Dinit.groupId=com.example \
   -Dinit.artifactId=shop \
   -Dinit.package=com.example.shop \
@@ -59,7 +59,7 @@ cd .. && git clone https://github.com/gallop/fastddd-tooling.git
 cd fastddd-tooling && ./mvnw -B clean install -DskipTests
 ```
 
-> Tip: to build against the Central-published Framework line instead, skip step 1 and add `-Drevision=1.0.8 -Dfastddd-framework.version=1.1.4` to step 2 — the version-governance contract test only accepts registered Tooling/Framework pairs, so pass both values.
+> Tip: to build against the Central-published Framework line instead, skip step 1 and add `-Drevision=1.0.9 -Dfastddd-framework.version=1.1.4` to step 2 — the version-governance contract test only accepts registered Tooling/Framework pairs, so pass both values.
 
 ### What you get
 
@@ -98,7 +98,7 @@ Multi-context rule: contexts may depend only on each other's **domain layer** (R
 ### Generate CRUD code from a database
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-code \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9:generate-code \
   -Dcodegen.url=jdbc:mysql://localhost:3306/your_db \
   -Dcodegen.username=root \
   -Dcodegen.password=your_password \
@@ -109,7 +109,7 @@ mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-code \
 ### Generate database documentation
 
 ```bash
-mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.8:generate-doc \
+mvn io.github.gallop.fastddd:fastddd-maven-plugin:1.0.9:generate-doc \
   -Dfastdoc.url=jdbc:mysql://localhost:3306/your_db \
   -Dfastdoc.username=root \
   -Dfastdoc.password=your_password \
